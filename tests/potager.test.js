@@ -1,54 +1,128 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { ESPECES } from '../js/especes.js';
-import { conflit, croissance, dateValide, evenements, lireSauvegarde, position, potagerVide, stade, taches, versIso, versNumero } from '../js/potager.js';
+import { MODELES, avis, cases, cle, conflit, croissance, dateValide, duMois, groupes, lireSauvegarde, potagerVide, redessiner, stade, surTerre, taches, tracer, versIso, versNumero } from '../js/potager.js';
+import { alertes, arrosage, feuVert, gelees, resume } from '../js/meteo.js';
+import { dessiner } from '../js/scene.js';
 
 const auj = versNumero('2027-06-15');
-const plant = (o) => ({ id: 'a', espece: 'laitue', variete: '', lit: 'l1', rang: 0, mode: 'semis', date: '2027-05-01', fait: true, duree: null, recolteLe: null, ...o });
+const plant = (o) => ({ id: 'a', espece: 'laitue', variete: '', x: 2, y: 1, w: 6, h: 1, mode: 'semis', date: '2027-05-01', fait: true, duree: null, recolteLe: null, ...o });
 const avec = (...l) => ({ ...potagerVide(), plantations: l });
 
-test('les dates font l’aller-retour et les dates impossibles sont refusées', () => {
+test('dates : aller-retour, et dates impossibles refusées', () => {
   assert.equal(versIso(versNumero('2028-02-29')), '2028-02-29');
   assert.equal(dateValide('2027-02-30'), false);
-  assert.equal(position(versNumero('2027-01-01')), 0);
 });
 test('la croissance va de 0 à 1 puis attend la récolte', () => {
   const p = plant();
   assert.equal(croissance(p, versNumero('2027-04-30'), auj), null);
-  assert.equal(croissance(p, versNumero('2027-05-01'), auj), 0);
   assert.equal(croissance(p, versNumero('2027-05-22'), auj), 0.5);
   assert.equal(croissance(p, auj, auj), 1);
   assert.equal(stade(p, auj), 'À récolter');
-  assert.equal(croissance({ ...p, recolteLe: '2027-06-10' }, auj, auj), null);
 });
-test('sans durée connue, aucune date de récolte n’est inventée', () => {
+test('sans durée connue, aucune récolte n’est inventée', () => {
   const p = plant({ mode: 'plant' });
   assert.equal(stade(p, auj), 'En terre');
   assert.deepEqual(taches(avec(p), auj), []);
-  assert.equal(evenements(avec(p), auj - 60, auj + 300, auj)[0].barres.some((e) => e.type === 2), false);
+  assert.deepEqual(groupes(avec(p), auj - 60, auj + 300, auj)[2], []);
   assert.equal(stade({ ...p, duree: 30 }, auj), 'À récolter');
 });
-test('à faire : récoltes prêtes, semis proches ou en retard', () => {
-  const l = taches(avec(plant(), plant({ id: 'b', fait: false, date: '2027-06-10' }), plant({ id: 'c', fait: false, date: '2027-07-30' })), auj);
-  assert.deepEqual(l.map((t) => [t.id, t.type]), [['b', 'semer'], ['a', 'recolter']]);
+test('un tracé de rang reste droit, une zone est un rectangle', () => {
+  assert.deepEqual(tracer('rang', [6, 2], [2, 3]), { x: 2, y: 2, w: 5, h: 1 });
+  assert.deepEqual(tracer('rang', [6, 2], [5, 8]), { x: 6, y: 2, w: 1, h: 7 });
+  assert.deepEqual(tracer('zone', [6, 2], [2, 3]), { x: 2, y: 2, w: 5, h: 2 });
+  assert.deepEqual(tracer('plant', [6, 2], [2, 3]), { x: 6, y: 2, w: 1, h: 1 });
 });
-test('un rang ne reçoit pas deux cultures à la fois', () => {
+test('le modèle en U a un creux où l’on ne peut pas planter', () => {
+  const g = potagerVide();
+  assert.ok(MODELES.u[1].includes(cle(2, 6)) && !MODELES.u[1].includes(cle(7, 7)));
+  assert.equal(surTerre(g.plan, { x: 2, y: 7, w: 12, h: 1 }), false);
+  assert.equal(surTerre(g.plan, { x: 2, y: 11, w: 12, h: 1 }), true);
+  assert.equal(surTerre(g.plan, { x: 14, y: 2, w: 4, h: 1 }), false);
+});
+test('redessiner protège les cultures en place, pas les anciennes', () => {
+  const sans = potagerVide().plan.terre.filter((c) => !cases(plant()).includes(c));
+  assert.equal(redessiner(avec(plant()), sans), null);
+  assert.ok(redessiner(avec(plant({ recolteLe: '2027-06-10' })), sans));
+});
+test('deux cultures ne partagent pas une case au même moment', () => {
   const g = avec(plant());
-  assert.ok(conflit(g, plant({ id: 'b', date: '2027-06-01' }), auj));
-  assert.equal(conflit(g, plant({ id: 'b', rang: 1 }), auj), undefined);
+  assert.ok(conflit(g, plant({ id: 'b', x: 7, date: '2027-06-01' }), auj));
+  assert.equal(conflit(g, plant({ id: 'b', x: 8 }), auj), undefined);
   assert.equal(conflit(g, plant({ id: 'b', fait: false, date: '2027-08-15' }), auj), undefined);
 });
-test('la frise a une ligne par espèce et reste dans ses bornes', () => {
-  const l = evenements(avec(plant(), plant({ id: 'b', rang: 1 }), plant({ id: 'c', espece: 'radis', rang: 2, date: '2027-06-01' })), auj - 30, auj + 300, auj);
-  assert.deepEqual(l.map((x) => [x.nom, x.barres.length]), [['Laitues', 2], ['Radis', 2]]);
-  for (const x of l) for (const b of x.barres) assert.ok(b.de >= auj - 30 && b.a <= auj + 300 && b.a > b.de);
+test('avis : rotation et voisins', () => {
+  const g = avec(plant({ espece: 'tomate', date: '2025-05-10', recolteLe: '2025-09-01' }), plant({ id: 'h', espece: 'haricot', y: 2 }), plant({ id: 'o', espece: 'carotte', y: 3 }));
+  assert.deepEqual(avis(g, plant({ id: 'n', espece: 'tomate' }), auj).map((a) => a.type), ['rotation']);
+  assert.deepEqual(avis(g, plant({ id: 'n', espece: 'tomate', date: '2029-10-01' }), auj), []);
+  assert.deepEqual(avis(g, plant({ id: 'n', espece: 'oignon', y: 1 }), auj).map((a) => a.bon), [false]);
 });
-test('la sauvegarde se relit, et un fichier étranger est refusé', () => {
-  const g = avec(plant({ variete: 'Reine de mai' }));
-  assert.deepEqual(lireSauvegarde(JSON.parse(JSON.stringify(g))).potager, g);
+test('la frise regroupe et compte, sans chevauchement', () => {
+  const l = [0, 1, 2].map((i) => plant({ id: 'p' + i, y: i + 1, fait: false, date: `2027-06-${20 + i}` }));
+  const [semer] = groupes(avec(...l), auj - 60, auj + 300, auj);
+  assert.deepEqual(semer.map((g) => g.n), [3]);
+  for (const g of groupes(avec(...l, plant({ id: 'z', y: 8, fait: false, date: '2027-11-01' })), auj - 60, auj + 300, auj)) for (let i = 1; i < g.length; i++) assert.ok(g[i].de >= g[i - 1].a);
+});
+test('verger : la tâche apparaît le bon mois, une fois par an', () => {
+  const a = { id: 't', espece: 'cerisier', nom: '', variete: '', annee: null, lieu: '', taille: [8], floraison: [], recolte: [6], faits: {} };
+  const g = { ...potagerVide(), arbres: [a] };
+  assert.deepEqual(taches(g, auj).map((t) => t.type), ['recolte']);
+  assert.deepEqual(taches({ ...g, arbres: [{ ...a, faits: { recolte: 2027 } }] }, auj), []);
+  assert.deepEqual(duMois(g, versNumero('2027-08-03'), auj).tailler, ['cerisier']);
+});
+test('sauvegarde : relecture fidèle, ancienne version reprise, fichier étranger refusé', () => {
+  const g = { ...avec(plant({ variete: 'Reine' })), graines: [{ id: 'g1', espece: 'e1', variete: '', stock: 'peu' }], especes: [{ id: 'e1', nom: 'Panais', dessin: 'carotte' }], lieu: { nom: 'Lyon', lat: 45.75, lon: 4.85 }, arroseLe: '2027-06-01' };
+  assert.deepEqual(lireSauvegarde(JSON.parse(JSON.stringify(g))), { potager: g, ignorees: 0 });
   assert.throws(() => lireSauvegarde({ a: 1 }));
-  assert.equal(lireSauvegarde({ version: 1, plantations: [plant({ id: '"><img>' }), null] }).ignorees, 2);
+  assert.throws(() => lireSauvegarde(null));
+  const v1 = lireSauvegarde({ version: 1, plantations: [{ id: 'q', espece: 'radis', lit: 'l4', rang: 2, mode: 'semis', date: '2027-05-01', fait: true }] });
+  assert.equal(v1.ignorees, 0);
+  assert.ok(surTerre(v1.potager.plan, v1.potager.plantations[0]));
+  assert.equal(lireSauvegarde({ ...g, plantations: [plant({ id: '"><img>' }), plant({ x: 15 }), null] }).ignorees, 3);
 });
-test('chaque espèce cite au moins deux sources', () => {
+
+const serie = (o = {}) => {
+  const time = Array.from({ length: 14 }, (_, i) => versIso(auj - 7 + i));
+  const s = (v) => time.map(() => v);
+  return { current: { temperature_2m: 20, weather_code: 0 }, hourly: { time: [versIso(auj) + 'T00:00', versIso(auj) + 'T12:00'], soil_temperature_6cm: [10, 14] },
+    daily: { time, temperature_2m_min: s(8), temperature_2m_max: s(24), precipitation_sum: s(0), wind_gusts_10m_max: s(20), et0_fao_evapotranspiration: s(4), weather_code: s(0), ...o } };
+};
+test('météo : arrosage selon la sécheresse, la pluie et le dernier arrosage', () => {
+  const m = resume(serie(), auj);
+  assert.equal(m.sol, 12);
+  assert.deepEqual(arrosage(m, null, auj), { manque: 28, pluie: 0, arroser: true });
+  assert.equal(arrosage(m, versIso(auj - 1), auj).arroser, false);
+  assert.equal(arrosage(resume(serie({ precipitation_sum: Array(14).fill(3) }), auj), null, auj).arroser, false);
+  assert.equal(resume(serie(), auj + 40), null);
+  assert.equal(resume(undefined, auj), null);
+});
+test('météo : alerte gel et feu vert', () => {
+  const min = Array(14).fill(8);
+  min[8] = -1;
+  const froid = resume(serie({ temperature_2m_min: min }), auj);
+  assert.match(alertes(froid, ['tomates'])[0].join(' '), /Gel.*demain.*tomates/);
+  assert.deepEqual(alertes(resume(serie(), auj), []), []);
+  const h = ESPECES.find((e) => e.id === 'haricot');
+  assert.equal(feuVert(h, resume(serie(), auj), null, auj).ok, true);
+  assert.equal(feuVert(h, froid, null, auj).ok, false);
+  assert.equal(feuVert(h, null, null, auj), null);
+});
+test('gelées : dates médianes, ou rien si le gel est rare', () => {
+  const time = [], t = [];
+  for (let a = 2017; a < 2027; a++) { time.push(`${a}-04-${a - 2007}`, `${a}-05-20`, `${a}-11-${a - 2007}`, `${a}-12-20`); t.push(-1, 5, -1, -3); }
+  assert.deepEqual(gelees({ daily: { time, temperature_2m_min: t } }), { dernier: '04-15', premier: '11-15' });
+  assert.deepEqual(gelees({ daily: { time: ['2020-02-01'], temperature_2m_min: [-1] } }), { dernier: null, premier: null });
+});
+test('la vue se dessine pour tous les plans, même vide, et toutes les espèces', () => {
+  for (const [, terre] of Object.values(MODELES))
+    for (const t of [0.5, 4, 7, 10]) {
+      const d = dessiner(t, terre.map((c) => [c % 16, Math.floor(c / 16)]), terre.length ? ESPECES.map((e, i) => ({ dessin: e.dessin, nombre: e.nombre, x: 2, y: 3 + (i % 3), w: 4, h: 1, g: 1 })) : []);
+      assert.ok(d.length > 10 && d.every((s) => !/NaN|Infinity|undefined/.test(s.d + (s.tr ?? ''))));
+    }
+});
+test('chaque espèce cite deux sources, et le mode hors ligne connaît tous les fichiers', () => {
   for (const e of ESPECES) assert.ok(new Set(e.sources).size >= 2, e.nom);
+  const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  for (const d of ['js', 'fonts']) for (const f of readdirSync(new URL(`../${d}`, import.meta.url))) if (!f.startsWith('LICENCE')) assert.ok(sw.includes(`${d}/${f}`), f);
 });

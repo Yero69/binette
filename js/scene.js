@@ -53,8 +53,7 @@ const teinte = (T, t) => {
   while (i < T.length - 2 && t > T[i + 1][0]) i++;
   return mix(T[i][1], T[i + 1][1], Math.min(1, (t - T[i][0]) / (T[i + 1][0] - T[i][0])));
 };
-export function dessiner(t, lits, plants) {
-  const o = [];
+function outils(o) {
   const f = (d, c) => o.push({ d, f: c, s: 'none', w: 0 });
   const l = (d, c, w) => o.push({ d, f: 'none', s: c, w });
   const rond = (x, y, r, c, ry) =>
@@ -80,21 +79,114 @@ export function dessiner(t, lits, plants) {
       c,
     );
   };
+  const V = {
+    laitue(x, y, g) {
+      const n = 4 + 8 * g;
+      for (const a of [-80, 80, -45, 45]) feuille(x, y, a, n, n * 0.55, '#8fd14f');
+      for (const a of [-20, 20]) feuille(x, y + 1, a, n * 0.8, n * 0.45, '#c4f08a');
+    },
+    carotte(x, y, g) {
+      const n = 5 + 15 * g;
+      if (g > 0.65) rond(x, y, 3.2, '#f57c2e', 2.2);
+      for (const a of [-42, 42, -18, 18, 0]) feuille(x, y - 1, a, n, 2.6, a % 4 ? '#3f9a46' : '#5fae3a');
+    },
+    oignon(x, y, g) {
+      const n = 5 + 17 * g;
+      if (g > 0.55) rond(x, y - 1, 4.2, '#e9b25a', 3.6);
+      for (const a of [-24, 24, -8, 10]) feuille(x, y - 3, a, n, 1.8, '#5fae7a');
+    },
+    poireau(x, y, g) {
+      const n = 5 + 16 * g;
+      l(`M${x} ${y}V${y - 3 - 5 * g}`, '#eef5df', 4);
+      for (const a of [-46, 46, -20, 20]) feuille(x, y - 3 - 4 * g, a, n * 0.85, 3, '#4f9a86');
+    },
+    courgette(x, y, g) {
+      const n = 6 + 15 * g;
+      for (const a of [-86, 86, -52, 52, -16, 20])
+        feuille(x, y - 2, a, n, n * 0.5, Math.abs(a) > 50 ? '#2f8a45' : '#5fae3a');
+      if (g > 0.6) {
+        rond(x + 4, y - 7, 3.6, '#ffcf4a');
+        l(`M${x - 8} ${y + 2}L${x + 1} ${y + 4}`, '#1f6b45', 5);
+      }
+    },
+    tomate(x, y, g) {
+      l(`M${x} ${y}V${y - 38}`, '#c98a45', 2.6);
+      const n = 1 + Math.round(g * 4);
+      for (let k = 0; k < n; k++) {
+        const h = y - 4 - k * 7.5;
+        feuille(x, h, -64, 7 + 5 * g, 5, '#3f9a46');
+        feuille(x, h - 2, 62, 7 + 5 * g, 5, '#5fae3a');
+        if (g > 0.75) rond(x + (k % 2 ? 4.5 : -4.5), h + 1, 3.2, k % 3 ? '#e8432e' : '#f28a45');
+      }
+    },
+  };
+  V.soleil = (x, y) => {
+    l(`M${x} ${y}V${y - 40}`, '#3f9a46', 3);
+    feuille(x, y - 12, -60, 13, 6, '#5fae3a');
+    feuille(x, y - 18, 60, 13, 6, '#3f9a46');
+    for (let a = 0; a < 360; a += 40) feuille(x, y - 42, a, 10.5, 4.4, '#f2a81d');
+    rond(x, y - 42, 5, '#6b4026');
+  };
+  V.radis = (x, y, g) => {
+    const n = 4 + 7 * g;
+    if (g > 0.6) rond(x, y, 3.2, '#e2466b', 2.6);
+    for (const a of [-55, 55, -15, 18]) feuille(x, y - 1, a, n, n * 0.4, '#5fae3a');
+  };
+  V.epinard = (x, y, g) => {
+    const n = 4 + 9 * g;
+    for (const a of [-75, 75, -38, 38, 0])
+      feuille(x, y, a, n, n * 0.42, Math.abs(a) > 50 ? '#1f7a3f' : '#2f9a4d');
+  };
+  V.betterave = (x, y, g) => {
+    const n = 5 + 11 * g;
+    if (g > 0.6) rond(x, y, 4, '#8e2350', 3);
+    for (const a of [-50, 50, -18, 18]) {
+      feuille(x, y - 1, a, n, n * 0.32, '#3f9a46');
+      const r = (a * Math.PI) / 180;
+      l(
+        `M${x} ${y - 1}L${(x + Math.sin(r) * n * 0.7).toFixed(1)} ${(y - 1 - Math.cos(r) * n * 0.7).toFixed(1)}`,
+        '#b0305f',
+        1.2,
+      );
+    }
+  };
+  V.haricot = (x, y, g) => {
+    const n = 5 + 7 * g;
+    l(`M${x} ${y}V${(y - 4 - 9 * g).toFixed(1)}`, '#3f9a46', 2);
+    for (const [h, a] of [
+      [2, -65],
+      [2, 65],
+      [8, -45],
+      [8, 45],
+      [9, 0],
+    ])
+      feuille(x, y - 2 - h * g, a, n, n * 0.5, a > 0 ? '#5fae3a' : '#3f9a46');
+    if (g > 0.75) for (const u of [-5, 4]) l(`M${x + u} ${y - 8}q1.500 4 0 8`, '#c4f08a', 2.4);
+  };
+  return { f, l, rond, boite, feuille, V };
+}
+
+/** Une plante seule, pour les cartes et le plan. */
+export function vignette(dessin, g = 1) {
+  const o = [];
+  outils(o).V[dessin](0, 0, g);
+  return o;
+}
+
+/**
+ * terre : liste de [x, y] en cases ; plants : { dessin, nombre, x, y, w, h, g } en cases.
+ * Le plan est recadré et mis à l'échelle pour remplir la pelouse, à droite de la cabane.
+ */
+export function dessiner(t, terreCases, plants) {
+  const o = [];
+  const { f, l, rond, boite, feuille, V } = outils(o);
   const herbe = teinte(SOL, t),
     z = saisonDe(t),
     neige = (z === 'hiver' && t < 1.8) || t >= 11.9,
     terre = neige ? '#a58f80' : '#6b4026';
   boite(0, 0, 11, 8, -1.1, 0.8, '#6b4026', '#6b4026', '#55301b');
   boite(0, 0, 11, 8, -0.3, 0.3, herbe, mix(herbe, '#1f6b45', 0.25), mix(herbe, '#1f6b45', 0.42));
-  for (const [x, y] of [
-    [3.2, 3.95],
-    [4.6, 3.95],
-    [6, 3.95],
-    [7.4, 3.95],
-    [8.8, 3.95],
-    [2.75, 2.9],
-    [2.6, 1.7],
-  ]) {
+  for (const [x, y] of [[2.75, 2.9], [2.6, 1.7], [2.3, 4], [2.2, 5], [2.1, 6], [2.1, 7]]) {
     const p = P(x, y, 0);
     rond(p[0], p[1], 9, mix(herbe, '#ffffff', 0.45), 4.6);
   }
@@ -183,135 +275,54 @@ export function dessiner(t, lits, plants) {
     ),
     neige ? '#dfeaee' : '#d96f2c',
   );
-  // planches
-  for (const { x, y, w, d } of lits) {
-    boite(x, y, w, d, 0, 0.3, '#e2a45c', '#c98a45', '#a8652f');
-    f(
-      poly(
-        P(x + 0.16, y + 0.16, 0.3),
-        P(x + w - 0.16, y + 0.16, 0.3),
-        P(x + w - 0.16, y + d - 0.16, 0.3),
-        P(x + 0.16, y + d - 0.16, 0.3),
-      ),
-      terre,
-    );
-    for (let j = 0; j < 3; j++) {
-      const v = y + 0.55 + j * 0.85;
-      l('M' + pt(P(x + 0.3, v, 0.3)) + 'L' + pt(P(x + w - 0.3, v, 0.3)), neige ? '#8a6f5f' : '#55301b', 4);
-    }
+  // parcelles, de n'importe quelle forme
+  const xs = terreCases.map((c) => c[0]), ys = terreCases.map((c) => c[1]);
+  const x0 = Math.min(...xs), y0 = Math.min(...ys), larg = Math.max(...xs) - x0 + 1, haut = Math.max(...ys) - y0 + 1;
+  const e = terreCases.length ? Math.min(7.5 / larg, 7.2 / haut, 1) : 1;
+  const ox = 3 + (7.5 - larg * e) / 2, oy = 0.4 + (7.2 - haut * e) / 2;
+  const X = (x) => ox + (x - x0) * e, Y = (y) => oy + (y - y0) * e;
+  const la = new Set(terreCases.map((c) => c.join()));
+  const Z = 0.25;
+  for (const [x, y] of [...terreCases].sort((a, b) => a[0] + a[1] - b[0] - b[1])) {
+    const a = X(x), b = X(x + 1), c = Y(y), d = Y(y + 1);
+    const bord = (p, q) => l('M' + pt(p) + 'L' + pt(q), '#e2a45c', 3.4);
+    if (!la.has(`${x},${y + 1}`)) f(poly(P(a, d, 0), P(b, d, 0), P(b, d, Z), P(a, d, Z)), '#c98a45');
+    if (!la.has(`${x + 1},${y}`)) f(poly(P(b, c, 0), P(b, d, 0), P(b, d, Z), P(b, c, Z)), '#a8652f');
+    o.push({ d: poly(P(a, c, Z), P(b, c, Z), P(b, d, Z), P(a, d, Z)), f: terre, s: terre, w: 0.8 });
+    l('M' + pt(P(a, (c + d) / 2, Z)) + 'L' + pt(P(b, (c + d) / 2, Z)), neige ? '#8a6f5f' : '#55301b', Math.min(4, 6 * e));
+    if (!la.has(`${x},${y - 1}`)) bord(P(a, c, Z), P(b, c, Z));
+    if (!la.has(`${x - 1},${y}`)) bord(P(a, c, Z), P(a, d, Z));
+    if (!la.has(`${x},${y + 1}`)) bord(P(a, d, Z), P(b, d, Z));
+    if (!la.has(`${x + 1},${y}`)) bord(P(b, c, Z), P(b, d, Z));
   }
-  const V = {
-    laitue(x, y, g) {
-      const n = 4 + 8 * g;
-      for (const a of [-80, 80, -45, 45]) feuille(x, y, a, n, n * 0.55, '#8fd14f');
-      for (const a of [-20, 20]) feuille(x, y + 1, a, n * 0.8, n * 0.45, '#c4f08a');
-    },
-    carotte(x, y, g) {
-      const n = 5 + 15 * g;
-      if (g > 0.65) rond(x, y, 3.2, '#f57c2e', 2.2);
-      for (const a of [-42, 42, -18, 18, 0]) feuille(x, y - 1, a, n, 2.6, a % 4 ? '#3f9a46' : '#5fae3a');
-    },
-    oignon(x, y, g) {
-      const n = 5 + 17 * g;
-      if (g > 0.55) rond(x, y - 1, 4.2, '#e9b25a', 3.6);
-      for (const a of [-24, 24, -8, 10]) feuille(x, y - 3, a, n, 1.8, '#5fae7a');
-    },
-    poireau(x, y, g) {
-      const n = 5 + 16 * g;
-      l(`M${x} ${y}V${y - 3 - 5 * g}`, '#eef5df', 4);
-      for (const a of [-46, 46, -20, 20]) feuille(x, y - 3 - 4 * g, a, n * 0.85, 3, '#4f9a86');
-    },
-    courgette(x, y, g) {
-      const n = 6 + 15 * g;
-      for (const a of [-86, 86, -52, 52, -16, 20])
-        feuille(x, y - 2, a, n, n * 0.5, Math.abs(a) > 50 ? '#2f8a45' : '#5fae3a');
-      if (g > 0.6) {
-        rond(x + 4, y - 7, 3.6, '#ffcf4a');
-        l(`M${x - 8} ${y + 2}L${x + 1} ${y + 4}`, '#1f6b45', 5);
-      }
-    },
-    tomate(x, y, g) {
-      l(`M${x} ${y}V${y - 38}`, '#c98a45', 2.6);
-      const n = 1 + Math.round(g * 4);
-      for (let k = 0; k < n; k++) {
-        const h = y - 4 - k * 7.5;
-        feuille(x, h, -64, 7 + 5 * g, 5, '#3f9a46');
-        feuille(x, h - 2, 62, 7 + 5 * g, 5, '#5fae3a');
-        if (g > 0.75) rond(x + (k % 2 ? 4.5 : -4.5), h + 1, 3.2, k % 3 ? '#e8432e' : '#f28a45');
-      }
-    },
-  };
-  V.soleil = (x, y) => {
-    l(`M${x} ${y}V${y - 40}`, '#3f9a46', 3);
-    feuille(x, y - 12, -60, 13, 6, '#5fae3a');
-    feuille(x, y - 18, 60, 13, 6, '#3f9a46');
-    for (let a = 0; a < 360; a += 40) feuille(x, y - 42, a, 10.5, 4.4, '#f2a81d');
-    rond(x, y - 42, 5, '#6b4026');
-  };
-  V.radis = (x, y, g) => {
-    const n = 4 + 7 * g;
-    if (g > 0.6) rond(x, y, 3.2, '#e2466b', 2.6);
-    for (const a of [-55, 55, -15, 18]) feuille(x, y - 1, a, n, n * 0.4, '#5fae3a');
-  };
-  V.epinard = (x, y, g) => {
-    const n = 4 + 9 * g;
-    for (const a of [-75, 75, -38, 38, 0])
-      feuille(x, y, a, n, n * 0.42, Math.abs(a) > 50 ? '#1f7a3f' : '#2f9a4d');
-  };
-  V.betterave = (x, y, g) => {
-    const n = 5 + 11 * g;
-    if (g > 0.6) rond(x, y, 4, '#8e2350', 3);
-    for (const a of [-50, 50, -18, 18]) {
-      feuille(x, y - 1, a, n, n * 0.32, '#3f9a46');
-      const r = (a * Math.PI) / 180;
-      l(
-        `M${x} ${y - 1}L${(x + Math.sin(r) * n * 0.7).toFixed(1)} ${(y - 1 - Math.cos(r) * n * 0.7).toFixed(1)}`,
-        '#b0305f',
-        1.2,
-      );
-    }
-  };
-  V.haricot = (x, y, g) => {
-    const n = 5 + 7 * g;
-    l(`M${x} ${y}V${(y - 4 - 9 * g).toFixed(1)}`, '#3f9a46', 2);
-    for (const [h, a] of [
-      [2, -65],
-      [2, 65],
-      [8, -45],
-      [8, 45],
-      [9, 0],
-    ])
-      feuille(x, y - 2 - h * g, a, n, n * 0.5, a > 0 ? '#5fae3a' : '#3f9a46');
-    if (g > 0.75) for (const u of [-5, 4]) l(`M${x + u} ${y - 8}q1.500 4 0 8`, '#c4f08a', 2.4);
-  };
   const pl = [];
-  // Un rang occupe une ligne de la planche ; g va de 0 (semis) à 1 (prêt à récolter).
-  for (const { dessin, nombre, lit, rang, g } of plants) {
-    if (!V[dessin]) continue;
-    const { x, y, w } = lit;
-    for (let i = 0; i < nombre; i++) {
-      const X = x + 0.5 + (i * (w - 1)) / (nombre - 1),
-        Y = y + 0.55 + rang * 0.85;
-      pl.push([X + Y, dessin, X, Y, Math.max(0.03, g * (0.9 + (0.1 * ((i * 7 + rang * 3) % 3)) / 2))]);
-    }
+  const k = Math.max(0.55, Math.min(1, e / 0.8));
+  // g va de 0 (semis) à 1 (prêt à récolter). Les plants suivent le grand côté.
+  for (const { dessin, nombre, x, y, w, h, g } of plants) {
+    const long = Math.max(w, h), court = Math.min(w, h);
+    const n = Math.max(1, Math.round((long * e) / ((2.2 / (nombre - 1)) * k)));
+    for (let j = 0; j < court; j++)
+      for (let i = 0; i < n; i++) {
+        const u = ((i + 0.5) * long) / n, v = j + 0.5;
+        const px = X(x + (w >= h ? u : v)), py = Y(y + (w >= h ? v : u));
+        pl.push([px + py, dessin, px, py, Math.max(0.03, g * (0.9 + (0.1 * ((i * 7 + j * 3) % 3)) / 2)), k]);
+      }
   }
-  pl.push([4.6, 'tonneau', 1.2, 3.4, 0]);
-  if (z === 'ete')
-    for (const [x, y] of [
-      [6.9, 0.7],
-      [6.9, 1.7],
-      [6.9, 2.7],
-    ])
-      pl.push([x + y, 'soleil', x, y, 1]);
+  pl.push([4.6, 'tonneau', 1.2, 3.4]);
+  if (z === 'ete') for (const y of [4.9, 5.9, 6.9]) pl.push([0.7 + y, 'soleil', 0.7, y, 1, 1]);
   pl.sort((a, b) => a[0] - b[0]);
-  for (const [, k, X, Y, g] of pl) {
-    const p = P(X, Y, k === 'tonneau' || k === 'soleil' ? 0 : 0.32);
-    if (k === 'tonneau') {
+  for (const [, dessin, px, py, g, q] of pl) {
+    const p = P(px, py, dessin === 'tonneau' || dessin === 'soleil' ? 0 : Z);
+    if (dessin === 'tonneau') {
       f(`M${p[0] - 11} ${p[1] - 22}V${p[1]}a11 5.500 0 0 0 22 0V${p[1] - 22}Z`, '#7a4523');
       rond(p[0], p[1] - 22, 11, '#a8652f', 5.5);
       rond(p[0], p[1] - 22, 8.5, neige ? '#ffffff' : '#7cc4dd', 4);
       l(`M${p[0] - 11} ${p[1] - 9}a11 5.500 0 0 0 22 0`, '#a9babf', 2.4);
-    } else V[k](p[0], p[1], g);
+      continue;
+    }
+    const debut = o.length;
+    V[dessin](0, 0, g);
+    for (let i = debut; i < o.length; i++) o[i].tr = `translate(${p[0].toFixed(1)} ${p[1].toFixed(1)}) scale(${q.toFixed(2)})`;
   }
   return o;
 }

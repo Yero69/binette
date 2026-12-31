@@ -7,6 +7,7 @@ App web de suivi de potager, en français, pour iPhone d'abord. Sans dépendance
 - Le DevBlog fait foi. Avant chaque étape, présenter ses points « Proposé, à valider » et attendre l'accord.
 - Ne jamais inventer une donnée de culture : `null` s'affiche « Non renseigné ». Deux sources par espèce.
 - Les modifications se font dans le plan 2D, jamais dans la vue en perspective.
-- `js/potager.js` calcule, `js/stockage.js` est le seul à toucher aux données, `js/app.js` affiche.
+- Le plan est une grille de 16 × 14 cases ; une culture est un rectangle de cases posé sur la terre.
+- `js/potager.js` calcule, `js/meteo.js` interroge Open-Meteo, `js/plan.js` gère la grille, `js/scene.js` la vue illustrée, `js/stockage.js` est le seul à toucher aux données, `js/app.js` affiche.
 - Tout nouveau fichier de l'app s'ajoute à la liste de `sw.js`, en changeant le numéro de `CACHE`.
 - Dépôt public : aucune donnée personnelle ni clé.

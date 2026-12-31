@@ -3,6 +3,22 @@ import { lireSauvegarde, potagerVide } from './potager.js';
 
 const CLE = 'binette.potager';
 
+// Mesures météo gardées pour l'affichage hors ligne. Elles ne font pas partie de la sauvegarde.
+export function lireMeteo() {
+  try {
+    return JSON.parse(localStorage.getItem('binette.meteo')) ?? {};
+  } catch {
+    return {};
+  }
+}
+export function garderMeteo(m) {
+  try {
+    localStorage.setItem('binette.meteo', JSON.stringify(m));
+  } catch {
+    // sans gravité : elle sera redemandée
+  }
+}
+
 export function charger() {
   const texte = localStorage.getItem(CLE);
   if (!texte) return potagerVide();
