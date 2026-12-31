@@ -8,7 +8,8 @@ Le carnet de ton potager : une app web gratuite, à installer sur l'écran d'acc
 - **Potager** : plan quadrillé où dessiner la forme des parcelles, puis tracer rangs, zones et plants
 - **Conseils** : rotation, voisins, semis échelonnés
 - **Météo** : prévisions, gel, chaleur, vent, besoin d'arrosage, feu vert pour semer
-- **Graines** : stock des sachets et dix plantes avec leurs sources, plus celles que tu ajoutes
+- **Graines** : stock des sachets, et une bibliothèque illustrée de 126 plantes et plus de 1 200 variétés, avec leurs sources
+- **Idées** : un formulaire pour proposer une amélioration, sur GitHub ou par le partage du téléphone
 - **Verger** : arbres, avec rappels de taille et de récolte
 - **Réglages** : ville, visite guidée, export et import. Mode sombre et fonctionnement hors ligne
 
@@ -21,3 +22,5 @@ Dans GitHub : Settings, Pages, « Deploy from a branch », branche `main`, dossi
 Polices Fredoka et Nunito sous licence SIL OFL 1.1 (voir `fonts/`).
 
 Météo : [Open-Meteo](https://open-meteo.com/), données sous CC BY 4.0, usage non commercial.
+
+Plantes : [Hedgerow Data](https://github.com/hedgerow-garden/hedgerow-data) (domaine public, CC0), traduite et complétée. Merci à ses auteurs. Pour la mettre à jour : `python3 -I outils/importer.py <dossier hedgerow-data>`.

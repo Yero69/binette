@@ -1,5 +1,5 @@
 // Calculs sur le potager, sans affichage ni stockage. Les dates sont des textes « AAAA-MM-JJ ».
-import { ARBRES, BONS, ESPECES, MAUVAIS, ROTATION, definirPerso, espece, toutes } from './especes.js';
+import { ARBRES, BONS, ESPECES, ETUDES, MAUVAIS, ROTATION, definirPerso, espece, toutes } from './especes.js';
 
 export const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 export const COLS = 16;
@@ -72,8 +72,22 @@ export function redessiner(potager, terre) {
   return { ...potager, plan: { ...potager.plan, terre: [...s].sort((a, b) => a - b) } };
 }
 
-/** Durée avant récolte : celle de l'utilisateur, sinon celle de l'espèce, sinon null. */
-export const duree = (p) => (p.duree ? [p.duree, p.duree] : espece(p.espece).jours[p.mode]);
+/** Texte sans accent ni majuscule, pour comparer et chercher. */
+export const simple = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/’/g, "'").toLowerCase().replace(/œ/g, 'oe').trim();
+/** Durée avant récolte : celle de l'utilisateur, sinon de la variété, sinon de l'espèce, sinon null. */
+export function duree(p) {
+  if (p.duree) return [p.duree, p.duree];
+  const e = espece(p.espece);
+  const v = p.variete && p.mode === e.depart && e.varietes.find((x) => x.length > 1 && simple(x[0]) === simple(p.variete));
+  return v ? [v[1], v[2]] : e.jours[p.mode];
+}
+/** Une plante correspond-elle à la recherche ? Renvoie null, ou les variétés trouvées. */
+export function chercher(e, q) {
+  const s = simple(q);
+  if (!s || simple(`${e.nom} ${e.latin ?? ''}`).includes(s)) return [];
+  const v = e.varietes.filter((x) => simple(x[0]).includes(s)).map((x) => x[0]);
+  return v.length ? v : null;
+}
 
 /** Repères d'une plantation, en numéros de jour. Une plantation prévue mais en retard part d'aujourd'hui. */
 export function reperes(p, auj) {
@@ -139,12 +153,20 @@ export function avis(potager, p, auj) {
     vus.add(q.espece);
     const paire = (t) => t.some((x) => x.includes(p.espece) && x.includes(q.espece) && p.espece !== q.espece);
     const nom = espece(q.espece).nom.toLowerCase();
+    const etude = ETUDES.find((x) => x.includes(p.espece) && x.includes(q.espece) && p.espece !== q.espece);
+    if (etude) { l.push({ type: 'voisin', bon: !!etude[2], texte: `${etude[2] ? 'Bon' : 'Mauvais'} voisin : ${nom}, ${etude[3]} (${etude[4] ? 'essai publié' : 'guide universitaire'}).` }); continue; }
     if (paire(BONS)) l.push({ type: 'voisin', bon: true, texte: `Bon voisin selon la tradition : ${nom}.` });
     if (paire(MAUVAIS)) l.push({ type: 'voisin', bon: false, texte: `Mauvais voisin selon la tradition : ${nom}.` });
   }
   return l;
 }
 export const bonsVoisins = (id) => BONS.filter((p) => p.includes(id)).map((p) => espece(p.find((x) => x !== id)).nom.toLowerCase());
+/** Voisins testés ou conseillés par des guides : { bons, mauvais }, en noms. */
+export function voisins(id) {
+  const l = ETUDES.filter((p) => p[0] === id || p[1] === id);
+  const noms = (bon) => l.filter((p) => p[2] === bon && p[0] !== p[1]).map((p) => espece(p[0] === id ? p[1] : p[0]).nom.toLowerCase());
+  return { bons: noms(1), mauvais: noms(0) };
+}
 
 /** À faire : semis des sept prochains jours ou en retard, récoltes prêtes, soins du verger ce mois-ci. */
 export function taches(potager, auj) {

@@ -1,13 +1,15 @@
-// Bibliothèque de départ : dix espèces.
+// Bibliothèque : dix espèces relevées dans des sources françaises, puis celles de base.js.
 // Règle du projet : ne jamais inventer une valeur. null = « Non renseigné ».
 // Mois : 1 = janvier. jours : [minimum, maximum] avant la récolte, selon le départ.
 // Repères relevés en décembre 2026 dans les sources citées ; ils varient selon la région et la variété.
+import { AJOUTS, ETUDES, PLANTES } from './base.js';
+
 const JM = 'https://www.jardiner-malin.fr/fiche/';
 const TR = 'https://www.truffaut.com/';
 const FS = 'https://www.futura-sciences.com/maison/questions-reponses/';
 const BM = 'https://www.bricomarche.com/p/';
 
-export const ESPECES = [
+const DEPART = [
   {
     id: 'betterave', famille: 'Amaranthacées', sol: 10, nom: 'Betterave', pluriel: 'Betteraves', dessin: 'betterave', nombre: 5, couleur: '#8e2350',
     abri: null, exterieur: [4, 5, 6], plantation: null, recolte: null,
@@ -73,16 +75,41 @@ export const ESPECES = [
   },
 ];
 
+const NOMBRES = { arbre: 2, baies: 3, tournesol: 3, mais: 4, fleur: 5, tomate: 4, courgette: 3 };
+export const ESPECES = [
+  ...DEPART.map((e) => ({ ...e, ...AJOUTS[e.id], cat: 'legume', port: e.dessin })),
+  ...PLANTES.map((p) => ({ ...p, dessin: p.id, nombre: NOMBRES[p.port] ?? 5, abri: null, exterieur: null, plantation: null, recolte: null, jours: { semis: null, plant: null, [p.depart]: p.jours ?? null }, base: true })),
+];
+export const CATEGORIES = [['legume', 'Légumes'], ['aromate', 'Aromatiques'], ['petit', 'Petits fruits'], ['fleur', 'Fleurs'], ['arbre', 'Arbres et vigne']];
+
+/**
+ * Les périodes de base.js sont en semaines autour du gel : on en déduit les mois.
+ * gel : dates habituelles de la ville choisie. Sans elles, repères moyens du 20 avril et du 31 octobre.
+ */
+export function calerSurGel(gel) {
+  const jour = (md) => Date.UTC(2001, md.slice(0, 2) - 1, +md.slice(3)) / 86400000;
+  const dates = [jour(gel?.premier ?? '10-31'), jour(gel?.dernier ?? '04-20')];
+  const mois = (l) => {
+    if (!l) return null;
+    const s = new Set();
+    for (const [quel, a, b] of l) for (let n = dates[quel] + a * 7; n <= dates[quel] + b * 7; n++) s.add(new Date(n * 86400000).getUTCMonth() + 1);
+    return [...s].sort((a, b) => a - b);
+  };
+  for (const e of ESPECES) if (e.base) Object.assign(e, { abri: mois(e.fenetres.abri), exterieur: mois(e.fenetres.dehors), plantation: mois(e.fenetres.plant) });
+}
+calerSurGel(null);
+
 // Plantes ajoutées par l'utilisateur : mêmes champs, sans repère ni source.
 let perso = [];
 export const definirPerso = (l) => {
   perso = l.map((e) => ({
-    id: e.id, nom: e.nom, pluriel: e.nom, famille: null, dessin: e.dessin, nombre: ESPECES.find((x) => x.id === e.dessin).nombre,
+    id: e.id, nom: e.nom, pluriel: e.nom, famille: null, dessin: e.dessin, nombre: ESPECES.find((x) => x.id === e.dessin).nombre, port: ESPECES.find((x) => x.id === e.dessin).port, cat: null, varietes: [],
     abri: null, exterieur: null, plantation: null, recolte: null, jours: { semis: null, plant: null }, espacement: null, sources: [], perso: true,
   }));
 };
 export const toutes = () => [...ESPECES, ...perso];
-export const espece = (id) => ESPECES.find((e) => e.id === id) ?? perso.find((e) => e.id === id);
+const PAR_ID = new Map(ESPECES.map((e) => [e.id, e]));
+export const espece = (id) => PAR_ID.get(id) ?? perso.find((e) => e.id === id);
 
 // Délai avant de remettre une famille au même endroit, en années. Les autres : pas deux années de suite.
 export const ROTATION = { Alliacées: 5, Solanacées: 4, Amaranthacées: 3 };
@@ -90,6 +117,7 @@ export const ROTATION = { Alliacées: 5, Solanacées: 4, Amaranthacées: 3 };
 // Associations : tradition de jardiniers, aucune étude trouvée pour les confirmer.
 export const BONS = [['carotte', 'oignon'], ['carotte', 'poireau'], ['carotte', 'laitue'], ['laitue', 'radis'], ['laitue', 'poireau'], ['carotte', 'tomate'], ['betterave', 'oignon'], ['betterave', 'radis']];
 export const MAUVAIS = [['haricot', 'oignon'], ['haricot', 'poireau'], ['betterave', 'haricot']];
+export { ETUDES };
 export const SOURCES_CONSEILS = [
   'https://www.fondazioneslowfood.com/wp-content/uploads/2015/08/FRA_FICHE8_associations.pdf',
   'https://www.consoglobe.com/potager-productif-les-bonnes-associations-de-legumes-cg',
@@ -98,7 +126,7 @@ export const SOURCES_CONSEILS = [
 ];
 
 // Verger : mois proposés, que l'utilisateur ajuste pour chaque arbre.
-export const ARBRES = [
+const CONNUS = [
   { id: 'abricotier', nom: 'Abricotier', taille: [8, 9], floraison: [4], recolte: [6, 7, 8] },
   { id: 'cerisier', nom: 'Cerisier', taille: [8, 9], floraison: [3, 4], recolte: [5, 6, 7] },
   { id: 'figuier', nom: 'Figuier', taille: [], floraison: [4], recolte: [7, 8] },
@@ -106,8 +134,13 @@ export const ARBRES = [
   { id: 'poirier', nom: 'Poirier', taille: [2, 3], floraison: [4, 5], recolte: [8, 9, 10] },
   { id: 'pommier', nom: 'Pommier', taille: [2, 3], floraison: [4, 5], recolte: [8, 9, 10, 11] },
   { id: 'prunier', nom: 'Prunier', taille: [8, 9], floraison: [3, 4], recolte: [7, 8, 9] },
-  { id: 'autre', nom: 'Autre arbre', taille: [], floraison: [], recolte: [] },
 ];
+const DESSIN_ARBRE = { abricotier: 'apricot', cerisier: 'sweet-cherry', figuier: 'fig', pecher: 'peach', poirier: 'pear', pommier: 'apple', prunier: 'plum' };
+export const ARBRES = [
+  ...CONNUS.map((a) => ({ ...a, base: DESSIN_ARBRE[a.id] })),
+  ...ESPECES.filter((e) => (e.cat === 'arbre' || (e.cat === 'petit' && e.id !== 'strawberry')) && !Object.values(DESSIN_ARBRE).includes(e.id)).map((e) => ({ id: e.id, nom: e.nom, base: e.id, taille: [], floraison: [], recolte: [] })),
+].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+ARBRES.push({ id: 'autre', nom: 'Autre arbre', base: null, taille: [], floraison: [], recolte: [] });
 export const SOURCES_ARBRES = [
   'https://document.environnement.brussels/opac_css/elecfile/IF_Potager_Jardinfruitier_fruittuin_FR',
   JM + 'taille-pommier-poirier.html',

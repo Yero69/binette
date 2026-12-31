@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { ESPECES } from '../js/especes.js';
-import { MODELES, avancement, avis, cases, cle, conflit, croissance, dateValide, duMois, groupes, lireSauvegarde, potagerVide, redessiner, stade, surTerre, taches, tracer, versIso, versNumero } from '../js/potager.js';
+import { ESPECES, calerSurGel, espece } from '../js/especes.js';
+import { chercher, duree, MODELES, avancement, avis, cases, cle, conflit, croissance, dateValide, duMois, groupes, lireSauvegarde, potagerVide, redessiner, stade, surTerre, taches, tracer, versIso, versNumero } from '../js/potager.js';
 import { alertes, arrosage, feuVert, gelees, resume } from '../js/meteo.js';
 import { dessiner } from '../js/scene.js';
 import { legume } from '../js/legumes.js';
@@ -118,7 +118,7 @@ test('gelées : dates médianes, ou rien si le gel est rare', () => {
 test('la vue se dessine pour tous les plans, même vide, et toutes les espèces', () => {
   for (const [, terre] of Object.values(MODELES))
     for (const t of [0.5, 4, 7, 10]) {
-      const d = dessiner(t, terre.map((c) => [c % 16, Math.floor(c / 16)]), terre.length ? ESPECES.map((e, i) => ({ dessin: e.dessin, nombre: e.nombre, x: 2, y: 3 + (i % 3), w: 4, h: 1, g: 1 })) : []);
+      const d = dessiner(t, terre.map((c) => [c % 16, Math.floor(c / 16)]), terre.length ? ESPECES.map((e, i) => ({ dessin: e.port, nombre: e.nombre, x: 2, y: 3 + (i % 3), w: 4, h: 1, g: 1 })) : []);
       assert.ok(d.length > 10 && d.every((s) => !/NaN|Infinity|undefined/.test(s.d + (s.tr ?? ''))));
     }
 });
@@ -133,4 +133,29 @@ test('chaque espèce a son légume illustré, et l’avancement est juste', () =
   assert.equal(avancement(plant(), auj).etape, 4);
   assert.equal(avancement(plant({ mode: 'plant' }), auj), null);
   assert.equal(avancement(plant({ fait: false }), auj), null);
+});
+test('les périodes de la base suivent le gel de la ville', () => {
+  const ail = espece('garlic'), basilic = espece('basil');
+  calerSurGel(null);
+  assert.deepEqual(ail.plantation, [11]);
+  assert.deepEqual(basilic.exterieur, [4, 5]);
+  calerSurGel({ dernier: '05-20', premier: '10-05' });
+  assert.deepEqual(ail.plantation, [10]);
+  assert.deepEqual(basilic.exterieur, [5, 6]);
+  assert.deepEqual(espece('tomate').plantation, [5]);
+  calerSurGel(null);
+  for (const e of ESPECES) assert.ok([e.abri, e.exterieur, e.plantation].some((l) => l?.length), e.nom);
+  assert.equal(new Set(ESPECES.map((e) => e.id)).size, ESPECES.length);
+});
+test('recherche sans accent, dans les variétés aussi, et durée propre à la variété', () => {
+  assert.deepEqual(chercher(espece('tomate'), 'coeur de b'), ['Cœur de bœuf']);
+  assert.equal(chercher(espece('carotte'), 'tomate'), null);
+  const e = ESPECES.find((x) => x.varietes.some((v) => v.length > 1));
+  const v = e.varietes.find((x) => x.length > 1);
+  assert.deepEqual(duree(plant({ espece: e.id, mode: e.depart, variete: v[0].toUpperCase(), duree: null })), [v[1], v[2]]);
+});
+test('les voisins testés sont signalés avec leur preuve', () => {
+  const p = { ...potagerVide(), plantations: [plant({ id: 'a', espece: 'tomate', x: 2, y: 1, w: 3, h: 1, duree: 90, date: '2027-06-10' })] };
+  const l = avis(p, plant({ id: 'b', espece: 'potato', x: 2, y: 2, w: 3, h: 1, duree: 90, date: '2027-06-10' }), auj);
+  assert.ok(l.some((a) => !a.bon && a.texte.includes('guide universitaire')), JSON.stringify(l));
 });

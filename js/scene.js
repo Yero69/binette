@@ -127,6 +127,37 @@ function outils(o) {
     for (let a = 0; a < 360; a += 40) feuille(x, y - 42, a, 10.5, 4.4, '#f2a81d');
     rond(x, y - 42, 5, '#6b4026');
   };
+  V.arbre = (x, y, g) => {
+    const h = 14 + 16 * g, r = 7 + 7 * g;
+    l(`M${x} ${y}V${y - h}`, '#7a5230', 3.6);
+    rond(x, y - h - r * 0.4, r, '#3f9a46');
+    rond(x - r * 0.3, y - h - r * 0.7, r * 0.6, '#5fae3a');
+  };
+  V.baies = (x, y, g) => {
+    const r = 5 + 6 * g;
+    rond(x, y - r * 0.8, r, '#3f9a46');
+    rond(x - r * 0.3, y - r * 1.1, r * 0.55, '#5fae3a');
+    if (g > 0.7) for (const [a, b] of [[-5, -6], [4, -10], [5, -4], [-1, -12]]) rond(x + a, y + b, 1.9, '#d92e44');
+  };
+  V.fleur = (x, y, g) => {
+    const n = 5 + 11 * g;
+    l(`M${x} ${y}V${y - n}`, '#3f9a46', 2);
+    for (const a of [-60, 60]) feuille(x, y - 1, a, n * 0.6, 3, '#5fae3a');
+    if (g > 0.5) { for (let a = 0; a < 360; a += 60) feuille(x, y - n, a, 5.5, 2.6, '#f5932a'); rond(x, y - n, 2.3, '#ffcf4a'); }
+  };
+  V.mais = (x, y, g) => {
+    const n = 8 + 26 * g;
+    l(`M${x} ${y}V${y - n}`, '#3f9a46', 2.6);
+    for (const [a, k] of [[-50, 0.15], [50, 0.3], [-45, 0.5], [45, 0.65], [0, 0.9]]) feuille(x, y - n * k, a, 6 + 8 * g, 2.6, a > 0 ? '#5fae3a' : '#2f8a45');
+    if (g > 0.75) l(`M${x + 2} ${y - n * 0.45}L${x + 5} ${y - n * 0.68}`, '#ffd34d', 4.2);
+  };
+  V.tournesol = (x, y, g) => {
+    const n = 8 + 26 * g;
+    l(`M${x} ${y}V${y - n}`, '#3f9a46', 2.6);
+    feuille(x, y - n * 0.35, -60, 5 + 6 * g, 4, '#5fae3a');
+    feuille(x, y - n * 0.5, 60, 5 + 6 * g, 4, '#3f9a46');
+    if (g > 0.6) { for (let a = 0; a < 360; a += 45) feuille(x, y - n, a, 8, 3.4, '#f2a81d'); rond(x, y - n, 3.8, '#6b4026'); }
+  };
   V.radis = (x, y, g) => {
     const n = 4 + 7 * g;
     if (g > 0.6) rond(x, y, 3.2, '#e2466b', 2.6);

@@ -1,6 +1,6 @@
 // Légumes illustrés, dans le style de la mascotte : aplats, joues roses, sourire. Dessin dans un carré de 100.
-const visage = (x, y, k = 1) => `<g transform="translate(${x} ${y}) scale(${k})"><ellipse cx="-10" rx="3.6" ry="4.6" fill="#1d3227"/><ellipse cx="10" rx="3.6" ry="4.6" fill="#1d3227"/><circle cx="-8.800" cy="-1.800" r="1.300" fill="#fff"/><circle cx="11.200" cy="-1.800" r="1.300" fill="#fff"/><ellipse cx="-17" cy="7" rx="4" ry="2.800" fill="#ff9d86" opacity=".85"/><ellipse cx="17" cy="7" rx="4" ry="2.800" fill="#ff9d86" opacity=".85"/><path d="M-6 6Q0 14 6 6Q0 8 -6 6Z" fill="#1d3227" stroke="#1d3227" stroke-width="2" stroke-linejoin="round"/></g>`;
-const feuille = (x, y, a, n, l, c, c2) => `<g transform="translate(${x} ${y}) rotate(${a})"><path d="M0 0C${-l} ${-n * 0.3} ${-l} ${-n * 0.8} 0 ${-n}Z" fill="${c}"/><path d="M0 0C${l} ${-n * 0.3} ${l} ${-n * 0.8} 0 ${-n}Z" fill="${c2}"/></g>`;
+import { DESSINS_BASE } from './legumes-base.js';
+import { feuille, visage } from './visage.js';
 const V1 = '#8fd14f', V2 = '#5fae3a', V3 = '#3f9a46', V4 = '#2f8a45';
 
 const DESSINS = {
@@ -15,5 +15,6 @@ const DESSINS = {
   oignon: `${feuille(50, 34, -20, 30, 6, V1, V2)}${feuille(50, 34, 20, 30, 6, V2, V3)}${feuille(50, 34, 0, 34, 6, V1, V2)}<path d="M42 90L38 98M50 91V99M58 90L62 98" stroke="#d9c7a0" stroke-width="3" stroke-linecap="round"/><path d="M50 24C54 38 84 40 84 64C84 84 66 92 50 92C34 92 16 84 16 64C16 40 46 38 50 24Z" fill="#eeb453"/><path d="M50 24C54 38 84 40 84 64C84 84 66 92 50 92C72 82 74 50 50 24Z" fill="#d4922f"/><path d="M34 50C26 60 27 74 34 82M66 48Q75 60 70 78" fill="none" stroke="#c07f3b" stroke-width="2.500" stroke-linecap="round"/>${visage(49, 65, 1.05)}`,
   poireau: `${feuille(50, 46, -44, 42, 11, V2, V3)}${feuille(50, 46, 44, 42, 11, V3, V4)}${feuille(50, 48, -18, 46, 12, '#4f9a86', '#3d8472')}${feuille(50, 48, 18, 46, 12, '#5fae7a', '#4f9a86')}<path d="M42 90L36 98M50 91V99M58 90L64 98" stroke="#d9c7a0" stroke-width="3" stroke-linecap="round"/><path d="M35 40H65L66 82Q66 92 50 92Q34 92 34 82Z" fill="#f4f8e8"/><path d="M57 40H65L66 82Q66 92 50 92Q60 86 57 40Z" fill="#d9e6c3"/><path d="M34.500 54L35 38L50 48L65 38L65.500 54Q50 46 34.500 54Z" fill="#a9d97a"/>${visage(49, 68, 0.85)}`,
 };
-export const legume = (dessin) => DESSINS[dessin];
-export const imageLegume = (dessin, classe = 'legume') => `<svg class="${classe}" viewBox="0 0 100 102" aria-hidden="true">${DESSINS[dessin]}</svg>`;
+const TOUS = { ...DESSINS_BASE, ...DESSINS };
+export const legume = (dessin) => TOUS[dessin];
+export const imageLegume = (dessin, classe = 'legume') => `<svg class="${classe}" viewBox="0 0 100 102" aria-hidden="true">${TOUS[dessin]}</svg>`;
