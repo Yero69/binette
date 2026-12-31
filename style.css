@@ -92,7 +92,7 @@ form { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14p
 form > * { min-width: 0; grid-column: 1 / -1; }
 form > .demi { grid-column: auto; }
 label { display: block; font-size: 14px; font-weight: 700; color: var(--gris); }
-label input, label select { display: block; width: 100%; min-width: 0; height: 48px; margin-top: 4px; padding: 0 12px; border: 1px solid var(--champ); border-radius: 12px; background: var(--carte); color: var(--encre); font-size: 16px; -webkit-appearance: none; appearance: none; }
+label input, label select, #note-arbre input { display: block; width: 100%; min-width: 0; height: 48px; margin-top: 4px; padding: 0 12px; border: 1px solid var(--champ); border-radius: 12px; background: var(--carte); color: var(--encre); font-size: 16px; -webkit-appearance: none; appearance: none; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 .actions .fort { flex: 1 0 100%; }
 .erreur { color: var(--rouge); font-weight: 700; } .erreur:empty { display: none; }
@@ -229,8 +229,17 @@ a.btn { display: grid; place-items: center; text-decoration: none; }
 .cotes button { flex: none; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: var(--fort); color: #fff; font-size: 22px; font-weight: 800; }
 .mini { width: 100%; max-width: 110px; height: auto; border-radius: 8px; } .departs .mini { width: 100%; height: auto; }
 @media (max-height: 520px) { .bulle .perso { display: none; } }
+/* Verger */
+:root { --fleur: #f29bb5; }
+.barre.verger { gap: 5px 2px; } .barre.verger i { height: 18px; } .barre.verger .nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.carnet { justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--bord); } .carnet > div { min-width: 0; overflow-wrap: anywhere; } .carnet .fermer { flex: none; background: none; }
+.carte > .barre + .legende { margin-top: 12px; }
+#note-arbre input { flex: 1; width: auto; margin: 0; } #cherche-arbre { margin: 14px 0; } #choix-arbres { margin-bottom: 14px; }
 @media (prefers-color-scheme: dark) {
   :root { --encre: #eaf2ea; --gris: #a9b8ad; --bord: #2f3d34; --carte: #1b2520; --champ: #46574c; --clair: #2c3931; --herbe: #56783f; --rouge: #ff9d86; --ouibg: #24452f; --nonbg: #55401c; }
   .btn.danger, .outil.danger { background: #4a251c; color: #ffb9a6; }
   #message { background: #eaf2ea; color: #1d3227; }
 }
+
+/* Variétés à toucher */
+.choix-variete { margin: 8px -20px 14px; } .choix-variete:empty { display: none; } .choix-variete button { text-align: left; } .choix-variete small { display: block; font-weight: 500; font-size: 12px; color: var(--gris); }

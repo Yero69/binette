@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { ESPECES, calerSurGel, espece } from '../js/especes.js';
-import { chercher, duree, MODELES, avancement, avis, cases, cle, conflit, croissance, dateValide, duMois, groupes, ajuster, jardin, nouveauJardin, xy, lireSauvegarde, potagerVide, redessiner, stade, surTerre, taches, tracer, versIso, versNumero } from '../js/potager.js';
+import { REPERES } from '../js/arbres.js';
+import { ARBRES, ESPECES, calerSurGel, espece } from '../js/especes.js';
+import { chercher, duree, MODELES, avancement, avis, cases, cle, conflit, croissance, dateValide, duMois, groupes, aFaire, ageArbre, etapeArbre, premiersFruits, prochainSoin, rythmeEau, ajuster, jardin, nouveauJardin, xy, lireSauvegarde, potagerVide, redessiner, stade, surTerre, taches, tracer, versIso, versNumero } from '../js/potager.js';
 import { alertes, arrosage, feuVert, gelees, resume } from '../js/meteo.js';
 import { dessiner } from '../js/scene.js';
 import { legume } from '../js/legumes.js';
@@ -65,12 +66,44 @@ test('la frise regroupe et compte, sans chevauchement', () => {
   assert.deepEqual(semer.map((g) => g.n), [3]);
   for (const g of groupes(avec(...l, plant({ id: 'z', y: 8, fait: false, date: '2027-11-01' })), auj - 60, auj + 300, auj)) for (let i = 1; i < g.length; i++) assert.ok(g[i].de >= g[i - 1].a);
 });
+const arbre = (o = {}) => ({ id: 't', espece: 'pommier', nom: '', variete: '', plante: null, ne: null, lieu: '', mois: {}, suivi: [], ...o });
 test('verger : la tâche apparaît le bon mois, une fois par an', () => {
-  const a = { id: 't', espece: 'cerisier', nom: '', variete: '', annee: null, lieu: '', taille: [8], floraison: [], recolte: [6], faits: {} };
+  const a = arbre({ espece: 'cerisier' });
   const g = { ...potagerVide(), arbres: [a] };
   assert.deepEqual(taches(g, auj).map((t) => t.type), ['recolte']);
-  assert.deepEqual(taches({ ...g, arbres: [{ ...a, faits: { recolte: 2027 } }] }, auj), []);
+  assert.deepEqual(taches({ ...g, arbres: [{ ...a, suivi: [{ type: 'recolte', date: '2027-06-02', note: '' }] }] }, auj), []);
   assert.deepEqual(duMois(g, versNumero('2027-08-03'), auj).tailler, ['cerisier']);
+});
+test('verger : un jeune arbre s’arrose, ne se taille pas et ne donne pas encore', () => {
+  const a = arbre({ plante: '2027-01' });
+  assert.equal(rythmeEau(a, 2027, 6), 7);
+  assert.equal(rythmeEau(a, 2028, 6), 10);
+  assert.equal(rythmeEau(a, 2027, 12), null);
+  assert.equal(rythmeEau(a, 2030, 6), null);
+  assert.equal(aFaire(a, 'taille', 2028, 2), false);
+  assert.equal(aFaire(a, 'taille', 2030, 2), true);
+  assert.equal(aFaire(arbre({ espece: 'grape', plante: '2027-01' }), 'taille', 2028, 2), true);
+  assert.deepEqual(premiersFruits(a), [2029, 2032]);
+  assert.equal(aFaire(a, 'recolte', 2028, 9), false);
+  assert.equal(aFaire(a, 'recolte', 2029, 9), true);
+  assert.deepEqual(taches({ ...potagerVide(), arbres: [a] }, auj).map((t) => t.type), ['eau']);
+  assert.deepEqual(taches({ ...potagerVide(), arbres: [{ ...a, suivi: [{ type: 'eau', date: '2027-06-10', note: '' }] }] }, auj), []);
+});
+test('verger : âge et étape, avec ou sans date', () => {
+  assert.equal(etapeArbre(arbre(), 2027, 6), 'inconnu');
+  assert.equal(etapeArbre(arbre({ ne: 1990 }), 2027, 6), 'production');
+  assert.equal(ageArbre(arbre({ plante: '2020', ne: 2015 }), 2027, 6), 12);
+  assert.ok(premiersFruits(arbre({ plante: '2026', ne: 2015 }))[0] === 2027);
+  assert.deepEqual(prochainSoin(arbre({ ne: 1990 }), 2027, 6), { type: 'recolte', mois: 8, dans: 2 });
+  for (const a of ARBRES) for (const k of ['taille', 'floraison', 'recolte']) assert.ok(a[k].every((m) => m >= 1 && m <= 12), a.id);
+  for (const id of Object.keys(REPERES)) assert.ok(ARBRES.some((a) => a.id === id) && REPERES[id].sources.length >= 2, id);
+});
+test('ancien verger : repris sans perte, avec les seuls mois changés à la main', () => {
+  const vieux = { id: 'v', espece: 'pommier', nom: '', variete: 'Gala', annee: 2019, lieu: 'Pré', taille: [1], floraison: [4, 5], recolte: [8, 9, 10, 11], faits: { taille: 2027 } };
+  const { potager: g, ignorees } = lireSauvegarde({ ...potagerVide(), version: 3, arbres: [vieux] });
+  assert.equal(ignorees, 0);
+  assert.deepEqual(g.arbres, [arbre({ id: 'v', variete: 'Gala', plante: '2019', lieu: 'Pré', mois: { taille: [1] }, suivi: [{ type: 'taille', date: '2027', note: '' }] })]);
+  assert.deepEqual(lireSauvegarde(JSON.parse(JSON.stringify(g))).potager, g);
 });
 test('sauvegarde : relecture fidèle, ancienne version reprise, fichier étranger refusé', () => {
   const g = { ...avec(plant({ variete: 'Reine' })), graines: [{ id: 'g1', espece: 'e1', variete: '', stock: 'peu' }], especes: [{ id: 'e1', nom: 'Panais', dessin: 'carotte' }], lieu: { nom: 'Lyon', lat: 45.75, lon: 4.85 }, arroseLe: '2027-06-01' };
@@ -187,4 +220,46 @@ test('agrandir décale tout ensemble, réduire ne perd rien', () => {
   let t = g;
   while (typeof t !== 'string') { assert.ok(jardin(t).lignes <= 48); t = ajuster(t, 'bas', 2); }
   assert.equal(t, 'taille');
+});
+
+test('variétés : données propres et reconnues', async () => {
+  const { VARIETES, lienVariete } = await import('../js/varietes.js');
+  const { ESPECES, ARBRES, infoVariete } = await import('../js/especes.js');
+  const connues = new Set([...ESPECES.map((e) => e.id), ...ARBRES.map((a) => a.id)]);
+  for (const [id, l] of Object.entries(VARIETES)) {
+    assert.ok(connues.has(id), id);
+    assert.equal(new Set(l.map((v) => v[0].toLowerCase())).size, l.length, id);
+    for (const [nom, o, src] of l) {
+      assert.ok(src.length && src.every((x) => URL.canParse(lienVariete(x))), nom);
+      assert.equal(infoVariete(id, nom)?.nom, nom, `${id} ${nom}`);
+      for (const k of 'rfsp') if (o[k]) assert.ok(o[k].length && o[k].every((m, i) => m >= 1 && m <= 12 && (!i || m > o[k][i - 1])), nom);
+    }
+  }
+  assert.equal(infoVariete('apple', 'royal gala').nom, 'Gala');
+  assert.equal(infoVariete('plum', 'Reine Claude'), null);
+  assert.equal(infoVariete('apple', 'rouge'), null);
+  assert.equal(infoVariete('tomate', ''), null);
+});
+test('variété : dates de récolte et mois conseillés', async () => {
+  const { reperes, periode, avis, versIso: iso, versNumero: num, potagerVide } = await import('../js/potager.js');
+  const p = { id: 'x', espece: 'laitue', variete: "Merveille d'hiver", mode: 'semis', date: '2026-09-10', fait: true, duree: null, recolteLe: null, x: 0, y: 0, w: 1, h: 1, jardin: 'j' };
+  assert.equal(iso(reperes(p, num('2026-09-10')).pret), '2027-03-01');
+  assert.equal(reperes({ ...p, duree: 50 }, num('2026-09-10')).pret - num(p.date), 50);
+  assert.notEqual(iso(reperes({ ...p, variete: '' }, num('2026-09-10')).pret), '2027-03-01');
+  const c = { ...p, espece: 'potato', variete: 'Charlotte', mode: 'plant', date: '2026-04-01' };
+  assert.equal(reperes(c, num('2026-04-01')).pret - num(c.date), 110);
+  const g = { ...potagerVide(), plantations: [] };
+  assert.ok(avis(g, { ...p, jardin: g.actif, date: '2026-04-10' }, num('2026-04-10')).some((a) => a.type === 'variete'));
+  assert.ok(!avis(g, { ...p, jardin: g.actif }, num('2026-09-10')).some((a) => a.type === 'variete'));
+  assert.equal(periode([1, 2, 3, 10, 11, 12]), 'octobre à mars');
+  assert.equal(periode([2, 3, 8]), 'février à mars et août');
+});
+test('variété d’un arbre : ses mois, sauf ceux corrigés à la main', async () => {
+  const { moisArbre } = await import('../js/potager.js');
+  const a = { espece: 'pommier', variete: 'Gala', mois: {} };
+  assert.deepEqual(moisArbre(a, 'recolte'), [8, 9]);
+  assert.deepEqual(moisArbre({ ...a, mois: { recolte: [10] } }, 'recolte'), [10]);
+  assert.deepEqual(moisArbre({ ...a, variete: 'Inconnue' }, 'recolte'), [8, 9, 10, 11]);
+  assert.deepEqual(moisArbre({ espece: 'raspberry', variete: 'Malling Promise', mois: {} }, 'taille'), [8]);
+  assert.deepEqual(moisArbre({ espece: 'chataignier', variete: 'Marsol', mois: {} }, 'recolte'), [9, 10]);
 });

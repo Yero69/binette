@@ -2,7 +2,9 @@
 // Règle du projet : ne jamais inventer une valeur. null = « Non renseigné ».
 // Mois : 1 = janvier. jours : [minimum, maximum] avant la récolte, selon le départ.
 // Repères relevés en décembre 2026 dans les sources citées ; ils varient selon la région et la variété.
+import { REPERES } from './arbres.js';
 import { AJOUTS, ETUDES, PLANTES } from './base.js';
+import { VARIETES } from './varietes.js';
 
 const JM = 'https://www.jardiner-malin.fr/fiche/';
 const TR = 'https://www.truffaut.com/';
@@ -75,11 +77,39 @@ const DEPART = [
   },
 ];
 
+/** Texte sans accent ni majuscule, pour comparer et chercher. */
+export const simple = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/’/g, "'").toLowerCase().replace(/œ/g, 'oe').trim();
+const mots = (t) => simple(t).split(/[^a-z0-9]+/).filter((m) => m && !['de', 'du', 'des', 'd', 'l', 'la', 'le', 'a'].includes(m));
+// des mots trop courants pour reconnaître une variété à eux seuls
+const VAGUES = ['rouge', 'blanc', 'blanche', 'vert', 'verte', 'jaune', 'noir', 'noire', 'rose', 'violet', 'violette', 'long', 'longue', 'rond', 'ronde', 'gros', 'grosse', 'precoce', 'tardif', 'tardive', 'hatif', 'hative', 'geant', 'geante', 'reine', 'belle', 'nain', 'bio', 'royal', 'hiver', 'ete'];
+const INDEX = Object.fromEntries(Object.entries(VARIETES).map(([id, l]) => [id, l.map(([nom, o, sources]) => ({ nom, ...o, sources, mots: mots(nom) }))]));
+export const varietesDe = (id) => INDEX[id] ?? [];
+/** Repères d'une variété, même écrite un peu autrement (« Royal Gala » pour Gala). null si inconnue ou si plusieurs conviennent. */
+export function infoVariete(id, nom) {
+  const q = mots(nom ?? '');
+  if (!q.length) return null;
+  const l = varietesDe(id);
+  const exacte = l.find((v) => v.mots.join() === q.join());
+  if (exacte || q.every((m) => VAGUES.includes(m))) return exacte ?? null;
+  const dans = (a, b) => a.every((m) => b.includes(m));
+  const proches = l.filter((v) => dans(q, v.mots) || (dans(v.mots, q) && !v.mots.every((m) => VAGUES.includes(m))));
+  return proches.length === 1 ? proches[0] : null;
+}
+
 const NOMBRES = { arbre: 2, baies: 3, tournesol: 3, mais: 4, fleur: 5, tomate: 4, courgette: 3 };
 export const ESPECES = [
   ...DEPART.map((e) => ({ ...e, ...AJOUTS[e.id], cat: 'legume', port: e.dessin })),
   ...PLANTES.map((p) => ({ ...p, dessin: p.id, nombre: NOMBRES[p.port] ?? 5, abri: null, exterieur: null, plantation: null, recolte: null, jours: { semis: null, plant: null, [p.depart]: p.jours ?? null }, base: true })),
 ];
+// Les variétés suivies complètent la liste de chaque plante, avec leur durée quand elle est connue.
+for (const e of ESPECES) {
+  const suivies = varietesDe(e.id);
+  if (!suivies.length) continue;
+  const duree = new Map(suivies.map((v) => [v.mots.join(), v.j]));
+  e.varietes = e.varietes.map((v) => (v.length > 1 || !duree.get(mots(v[0]).join()) ? v : [v[0], ...duree.get(mots(v[0]).join())]));
+  const deja = new Set(e.varietes.map((v) => mots(v[0]).join()));
+  e.varietes.push(...suivies.filter((v) => !deja.has(v.mots.join())).map((v) => [v.nom, ...(v.j ?? [])]));
+}
 export const CATEGORIES = [['legume', 'Légumes'], ['aromate', 'Aromatiques'], ['petit', 'Petits fruits'], ['fleur', 'Fleurs'], ['arbre', 'Arbres et vigne']];
 
 /**
@@ -125,25 +155,13 @@ export const SOURCES_CONSEILS = [
   JM + 'rotation-cultures-definition-methode.html',
 ];
 
-// Verger : mois proposés, que l'utilisateur ajuste pour chaque arbre.
-const CONNUS = [
-  { id: 'abricotier', nom: 'Abricotier', taille: [8, 9], floraison: [4], recolte: [6, 7, 8] },
-  { id: 'cerisier', nom: 'Cerisier', taille: [8, 9], floraison: [3, 4], recolte: [5, 6, 7] },
-  { id: 'figuier', nom: 'Figuier', taille: [], floraison: [4], recolte: [7, 8] },
-  { id: 'pecher', nom: 'Pêcher', taille: [3], floraison: [], recolte: [] },
-  { id: 'poirier', nom: 'Poirier', taille: [2, 3], floraison: [4, 5], recolte: [8, 9, 10] },
-  { id: 'pommier', nom: 'Pommier', taille: [2, 3], floraison: [4, 5], recolte: [8, 9, 10, 11] },
-  { id: 'prunier', nom: 'Prunier', taille: [8, 9], floraison: [3, 4], recolte: [7, 8, 9] },
-];
-const DESSIN_ARBRE = { abricotier: 'apricot', cerisier: 'sweet-cherry', figuier: 'fig', pecher: 'peach', poirier: 'pear', pommier: 'apple', prunier: 'plum' };
+// Verger. base : la plante de la bibliothèque, pour ses variétés ; dessin : son image.
+const CONNUS = { abricotier: ['Abricotier', 'apricot'], cerisier: ['Cerisier', 'sweet-cherry'], figuier: ['Figuier', 'fig'], pecher: ['Pêcher', 'peach'], poirier: ['Poirier', 'pear'], pommier: ['Pommier', 'apple'], prunier: ['Prunier', 'plum'] };
+const DEJA = Object.values(CONNUS).map((x) => x[1]);
+const SANS = { taille: [], floraison: [], recolte: [], fruits: null, note: '', sources: [], libre: false };
 export const ARBRES = [
-  ...CONNUS.map((a) => ({ ...a, base: DESSIN_ARBRE[a.id] })),
-  ...ESPECES.filter((e) => (e.cat === 'arbre' || (e.cat === 'petit' && e.id !== 'strawberry')) && !Object.values(DESSIN_ARBRE).includes(e.id)).map((e) => ({ id: e.id, nom: e.nom, base: e.id, taille: [], floraison: [], recolte: [] })),
-].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
-ARBRES.push({ id: 'autre', nom: 'Autre arbre', base: null, taille: [], floraison: [], recolte: [] });
-export const SOURCES_ARBRES = [
-  'https://document.environnement.brussels/opac_css/elecfile/IF_Potager_Jardinfruitier_fruittuin_FR',
-  JM + 'taille-pommier-poirier.html',
-  JM + 'cerisier.html',
-  'https://www.castorama.fr/idees-et-conseils/tailler-des-plantes/CF_CPRD_npcart_100400.art',
-];
+  ...Object.entries(CONNUS).map(([id, [nom, base]]) => ({ id, nom, base, dessin: base })),
+  { id: 'chataignier', nom: 'Châtaignier', base: null, dessin: 'chinese-chestnut' },
+  ...ESPECES.filter((e) => (e.cat === 'arbre' || (e.cat === 'petit' && e.id !== 'strawberry')) && !DEJA.includes(e.id)).map((e) => ({ id: e.id, nom: e.nom, base: e.id, dessin: e.id })),
+].sort((a, b) => a.nom.localeCompare(b.nom, 'fr')).map((a) => ({ ...SANS, ...a, ...REPERES[a.id] }));
+ARBRES.push({ ...SANS, id: 'autre', nom: 'Autre arbre', base: null, dessin: null });

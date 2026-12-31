@@ -1,5 +1,5 @@
 // Calculs sur le potager, sans affichage ni stockage. Les dates sont des textes « AAAA-MM-JJ ».
-import { ARBRES, BONS, ESPECES, ETUDES, MAUVAIS, ROTATION, definirPerso, espece, toutes } from './especes.js';
+import { ARBRES, BONS, ESPECES, ETUDES, MAUVAIS, ROTATION, definirPerso, espece, infoVariete, simple, toutes } from './especes.js';
 
 export const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 // Taille d'un potager, en cases.
@@ -49,7 +49,7 @@ export const nouveauJardin = (id, nom, modele = 'u', cols = 16, lignes = 14, pas
 export const jardin = (g, id = g.actif) => g.jardins.find((j) => j.id === id);
 
 export const potagerVide = () => ({
-  version: 3,
+  version: 4,
   jardins: [nouveauJardin('j1', 'Mon potager')],
   actif: 'j1',
   plantations: [],
@@ -93,8 +93,6 @@ export function ajuster(g, cote, n) {
   return { ...changer(g, { ...j, [dim]: t, terre: j.terre.map((c) => c + cle(dx, dy)) }), plantations: g.plantations.map((p) => (p.jardin === j.id ? { ...p, x: p.x + dx, y: p.y + dy } : p)) };
 }
 
-/** Texte sans accent ni majuscule, pour comparer et chercher. */
-export const simple = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/’/g, "'").toLowerCase().replace(/œ/g, 'oe').trim();
 /** Durée avant récolte : celle de l'utilisateur, sinon de la variété, sinon de l'espèce, sinon null. */
 export function duree(p) {
   if (p.duree) return [p.duree, p.duree];
@@ -114,7 +112,33 @@ export function chercher(e, q) {
 export function reperes(p, auj) {
   const debut = p.fait ? versNumero(p.date) : Math.max(versNumero(p.date), auj);
   const d = duree(p);
-  return { debut, pret: d && debut + d[0], tard: d && debut + d[1], fin: p.recolteLe ? versNumero(p.recolteLe) : null };
+  const [pret, tard] = selonVariete(p, debut, d) ?? (d ? [debut + d[0], debut + d[1]] : [null, null]);
+  return { debut, pret, tard, fin: p.recolteLe ? versNumero(p.recolteLe) : null };
+}
+const moisJour = (n) => +versIso(n).slice(5, 7);
+/**
+ * Une variété semée dans ses mois se récolte dans ses mois : une laitue d'hiver semée en septembre attend mars.
+ * Renvoie [début, fin] au premier de ces mois, ou null si la durée habituelle convient ou si rien ne permet de trancher.
+ */
+function selonVariete(p, debut, d) {
+  const v = !p.duree && infoVariete(p.espece, p.variete);
+  const depart = v && (p.mode === 'semis' ? v.s : v.p);
+  if (!v?.r || !depart?.includes(moisJour(debut))) return null;
+  let n = debut + (d ? d[0] : 30);
+  if (v.r.includes(moisJour(n))) return null;
+  const limite = n + 183;
+  while (!v.r.includes(moisJour(n))) n++;
+  return n > limite ? null : [n, n + (d ? d[1] - d[0] : 30)];
+}
+/** La date de récolte vient-elle des mois de la variété, plutôt que d'une durée ? */
+export const dateSelonVariete = (p, auj) => Boolean(selonVariete(p, p.fait ? versNumero(p.date) : Math.max(versNumero(p.date), auj), duree(p)));
+/** Une liste de mois en clair : « août à octobre », « février à avril et août ». */
+export function periode(l) {
+  if (l.length === 12) return "toute l'année";
+  const nom = (m) => new Date(Date.UTC(2001, m - 1, 1)).toLocaleDateString('fr-FR', { month: 'long', timeZone: 'UTC' });
+  const avant = (m) => (m + 10) % 12 + 1, apres = (m) => m % 12 + 1;
+  const t = l.filter((m) => !l.includes(avant(m))).map((m) => { let z = m; while (l.includes(apres(z))) z = apres(z); return z === m ? nom(m) : `${nom(m)} à ${nom(z)}`; });
+  return t.length > 1 ? `${t.slice(0, -1).join(', ')} et ${t.at(-1)}` : t[0] ?? '';
 }
 
 /** Croissance estimée au jour n : null si absente, sinon de 0 à 1. */
@@ -168,6 +192,9 @@ export function avis(potager, p, auj) {
     const q = historique(potager, p).find((q) => espece(q.espece).famille === e.famille && versNumero(p.date) - versNumero(q.recolteLe ?? q.date) < ans * 365);
     if (q) l.push({ type: 'rotation', bon: false, texte: `Même famille au même endroit : ${espece(q.espece).nom.toLowerCase()}, ${enClair(q.date, true)}. ${ROTATION[e.famille] ? `Attends plutôt ${ans} ans.` : 'Évite deux années de suite.'}` });
   }
+  const v = infoVariete(p.espece, p.variete);
+  const bonsMois = v && (p.mode === 'semis' ? v.s : v.p);
+  if (bonsMois && !bonsMois.includes(+p.date.slice(5, 7))) l.push({ type: 'variete', bon: false, texte: `Ce n'est pas le mois habituel pour ${v.nom} : ${p.mode === 'semis' ? 'semis' : 'plantation'} ${periode(bonsMois)}.` });
   const vus = new Set();
   for (const q of potager.plantations) {
     if (q.id === p.id || q.recolteLe || vus.has(q.espece) || !croise(p, q, 1) || !ensemble(p, q, auj)) continue;
@@ -201,8 +228,12 @@ export function taches(potager, auj) {
   }
   l.sort((a, b) => a.ordre - b.ordre);
   const [annee, mois] = versIso(auj).split('-').map(Number);
-  for (const a of potager.arbres)
-    for (const soin of ['taille', 'recolte']) if (a[soin].includes(mois) && a.faits[soin] !== annee) l.push({ id: a.id, type: soin, ordre: auj });
+  for (const a of potager.arbres) {
+    for (const soin of ['taille', 'recolte']) if (aFaire(a, soin, annee, mois) && !faitEn(a, soin, annee)) l.push({ id: a.id, type: soin, ordre: auj });
+    const pas = rythmeEau(a, annee, mois);
+    const eau = a.suivi.filter((x) => x.type === 'eau').map((x) => x.date).sort().at(-1);
+    if (pas && (!eau || versNumero(eau) + pas <= auj)) l.push({ id: a.id, type: 'eau', ordre: auj, pas });
+  }
   return l;
 }
 
@@ -240,13 +271,82 @@ export function duMois(potager, n, auj) {
     if (r.pret && r.fin === null && r.pret < fin && r.tard >= debut) recolter.add(nom);
   }
   for (const a of potager.arbres) {
-    if (a.recolte.includes(+mois.slice(5))) recolter.add(nomArbre(a).toLowerCase());
-    if (a.taille.includes(+mois.slice(5))) tailler.add(nomArbre(a).toLowerCase());
+    const ce = [+mois.slice(0, 4), +mois.slice(5)];
+    if (aFaire(a, 'recolte', ...ce)) recolter.add(nomArbre(a).toLowerCase());
+    if (aFaire(a, 'taille', ...ce)) tailler.add(nomArbre(a).toLowerCase());
   }
   return { semer: [...semer], recolter: [...recolter], tailler: [...tailler] };
 }
 
-export const nomArbre = (a) => (a.espece === 'autre' ? a.nom || 'Arbre' : ARBRES.find((x) => x.id === a.espece).nom);
+// --- Verger. Un arbre garde ce que l'utilisateur sait ; tout le reste se déduit des repères de js/arbres.js.
+// plante : 'AAAA' ou 'AAAA-MM' ; ne : année de naissance estimée ; mois : seulement les mois corrigés à la main.
+
+export const refArbre = (a) => ARBRES.find((x) => x.id === a.espece);
+/** Repères de la variété de l'arbre, ou null. */
+export const varieteArbre = (a) => { const r = refArbre(a); return infoVariete(r.base ?? r.id, a.variete); };
+// La façon de produire change la taille : ces notes remplacent celle de l'espèce.
+export const TYPES = {
+  remontant: { note: "Variété remontante : elle donne en début d'été, puis jusqu'à l'automne. En hiver, coupe à ras les tiges qui ont fini de donner. Si tu coupes tout, tu n'auras que la récolte d'automne." },
+  'non remontant': { taille: [8], note: 'Variété non remontante : une seule récolte. Juste après, coupe à ras les tiges qui ont donné.' },
+  bifère: { note: "Variété bifère : deux récoltes, en début d'été puis à l'automne. Ne coupe pas tout le bois de l'année, il porte les premières figues de l'été suivant." },
+  unifère: { note: "Variété unifère : une seule récolte, en fin d'été ou à l'automne." },
+};
+/** Mois d'un soin : ceux corrigés à la main, sinon ceux de la variété, sinon ceux de l'espèce. */
+export function moisArbre(a, soin) {
+  const v = varieteArbre(a);
+  return a.mois[soin] ?? { recolte: v?.r, floraison: v?.f, taille: TYPES[v?.type]?.taille }[soin] ?? refArbre(a)[soin];
+}
+const faitEn = (a, soin, annee) => a.suivi.some((x) => x.type === soin && x.date.startsWith(String(annee)));
+/** Mois écoulés depuis la plantation, sinon depuis la naissance estimée, sinon null. */
+export function recul(a, annee, mois) {
+  if (a.plante) { const [y, m = 1] = a.plante.split('-').map(Number); return (annee - y) * 12 + mois - m; }
+  return a.ne ? (annee - a.ne) * 12 : null;
+}
+const jeune = (a, annee, mois) => { const n = recul(a, annee, mois); return n !== null && n < 36; };
+/** Âge en années : celui donné par l'utilisateur, sinon le temps depuis la plantation. */
+export function ageArbre(a, annee, mois) {
+  if (a.ne) return annee - a.ne;
+  return a.plante ? Math.max(0, Math.floor(recul(a, annee, mois) / 12)) : null;
+}
+/** Années où attendre les premières récoltes : [au plus tôt, au plus tard], ou null. */
+export function premiersFruits(a) {
+  const f = refArbre(a).fruits;
+  if (!f || (!a.plante && !a.ne)) return null;
+  const p = a.plante ? +a.plante.slice(0, 4) : a.ne;
+  // un arbre acheté déjà grand produit plus tôt, mais pas l'année de sa plantation
+  const tot = a.ne ? Math.min(p + f[0], Math.max(p + 1, a.ne + f[1])) : p + f[0];
+  return [tot, Math.max(tot, a.ne ? Math.min(p + f[1], Math.max(p + 1, a.ne + f[1])) : p + f[1])];
+}
+/** Le soin est-il de saison ce mois-là, pour un arbre de cet âge ? */
+export function aFaire(a, soin, annee, mois) {
+  if (!moisArbre(a, soin).includes(mois)) return false;
+  const n = recul(a, annee, mois);
+  if (n !== null && n < 0) return false;
+  if (soin === 'taille') return refArbre(a).libre || !jeune(a, annee, mois);
+  if (soin === 'recolte') { const f = premiersFruits(a); return !f || annee >= f[0]; }
+  return true;
+}
+/** Jours entre deux arrosages d'un arbre planté depuis moins de trois ans, d'avril à octobre. */
+export function rythmeEau(a, annee, mois) {
+  const n = a.plante ? recul(a, annee, mois) : null;
+  return n === null || n < 0 || n >= 36 || mois < 4 || mois > 10 ? null : n < 12 ? 7 : n < 24 ? 10 : 15;
+}
+/** Où en est l'arbre : 'inconnu', 'jeune', 'croissance', 'production' ou 'installe'. */
+export function etapeArbre(a, annee, mois) {
+  if (recul(a, annee, mois) === null) return 'inconnu';
+  if (jeune(a, annee, mois)) return 'jeune';
+  const f = premiersFruits(a);
+  return !f ? 'installe' : annee < f[0] ? 'croissance' : 'production';
+}
+/** Prochain rendez-vous de l'arbre dans les douze mois : { type, mois, dans } ou null. */
+export function prochainSoin(a, annee, mois) {
+  for (let dans = 0; dans < 12; dans++) {
+    const m = ((mois - 1 + dans) % 12) + 1, y = annee + Math.floor((mois - 1 + dans) / 12);
+    for (const type of ['recolte', 'taille', 'floraison']) if (aFaire(a, type, y, m) && !faitEn(a, type, y)) return { type, mois: m, dans };
+  }
+  return null;
+}
+export const nomArbre = (a) => (a.espece === 'autre' ? a.nom || 'Arbre' : refArbre(a).nom);
 const moisDe = (e) => [e.abri, e.exterieur, e.plantation].filter(Boolean).flat();
 export const aSemer = (mois) => ESPECES.filter((e) => moisDe(e).includes(mois));
 /** Mois à attendre avant de pouvoir semer ou planter : 0 = maintenant, null = inconnu. */
@@ -270,13 +370,27 @@ const depuisV1 = (b) =>
 // Deuxième version : un seul potager de 16 × 14 cases, notées y * 16 + x.
 const depuisV2 = (b) => seul(b, b.plan.pas, b.plan.terre.filter((c) => entier(c, 0, 16 * 14 - 1)).map((c) => cle(c % 16, Math.floor(c / 16))), b.plantations);
 
+// Troisième version : chaque arbre portait tous ses mois. On ne garde que ceux que l'utilisateur avait changés.
+const ANCIENS = { abricotier: [[8, 9], [4], [6, 7, 8]], cerisier: [[8, 9], [3, 4], [5, 6, 7]], figuier: [[], [4], [7, 8]], pecher: [[3], [], []], poirier: [[2, 3], [4, 5], [8, 9, 10]], pommier: [[2, 3], [4, 5], [8, 9, 10, 11]], prunier: [[8, 9], [3, 4], [7, 8, 9]] };
+const SOINS = ['taille', 'floraison', 'recolte'];
+const depuisV3 = (b) => ({
+  ...b, version: 4,
+  arbres: (Array.isArray(b.arbres) ? b.arbres : []).map((a) => a && {
+    ...a, plante: entier(a.annee, 1800, 2200) ? String(a.annee) : null, ne: null,
+    mois: Object.fromEntries(SOINS.map((k) => [k, moisOk(a[k])]).filter(([, l], i) => l.join() !== (ANCIENS[a.espece]?.[i] ?? []).join())),
+    suivi: ['taille', 'recolte'].filter((k) => entier(a.faits?.[k], 1800, 2200)).map((k) => ({ type: k, date: String(a.faits[k]), note: '' })),
+  }),
+});
+export const planteValide = (s) => typeof s === 'string' && /^(18|19|20|21)\d\d(-(0[1-9]|1[0-2]))?$/.test(s);
+
 /** Relit une sauvegarde : refuse un fichier étranger, écarte ce qui est illisible. */
 export function lireSauvegarde(brut) {
   if (Array.isArray(brut?.plantations)) {
     if (brut.version === 1) brut = depuisV1(brut);
     else if (brut.version === 2 && Array.isArray(brut.plan?.terre)) brut = depuisV2(brut);
   }
-  if (brut?.version !== 3 || !Array.isArray(brut.plantations) || !Array.isArray(brut.jardins)) throw new Error('Ce fichier n’est pas une sauvegarde Binette.');
+  if (brut?.version === 3) brut = depuisV3(brut);
+  if (brut?.version !== 4 || !Array.isArray(brut.plantations) || !Array.isArray(brut.jardins)) throw new Error('Ce fichier n’est pas une sauvegarde Binette.');
   const g = potagerVide();
   let ignorees = 0;
   const vus = new Set();
@@ -309,8 +423,9 @@ export function lireSauvegarde(brut) {
   g.graines = garder(brut.graines, (s) => (connues.has(s.espece) && ['ok', 'peu', 'vide'].includes(s.stock) ? { id: s.id, espece: s.espece, variete: texte(s.variete), stock: s.stock } : null));
   g.arbres = garder(brut.arbres, (a) =>
     ARBRES.some((x) => x.id === a.espece)
-      ? { id: a.id, espece: a.espece, nom: texte(a.nom), variete: texte(a.variete), annee: entier(a.annee, 1800, 2200) ? a.annee : null, lieu: texte(a.lieu), taille: moisOk(a.taille), floraison: moisOk(a.floraison), recolte: moisOk(a.recolte),
-          faits: Object.fromEntries(['taille', 'recolte'].filter((k) => entier(a.faits?.[k], 1800, 2200)).map((k) => [k, a.faits[k]])) }
+      ? { id: a.id, espece: a.espece, nom: texte(a.nom), variete: texte(a.variete), plante: planteValide(a.plante) ? a.plante : null, ne: entier(a.ne, 1500, 2200) ? a.ne : null, lieu: texte(a.lieu),
+          mois: Object.fromEntries(SOINS.filter((k) => Array.isArray(a.mois?.[k])).map((k) => [k, moisOk(a.mois[k])])),
+          suivi: (Array.isArray(a.suivi) ? a.suivi : []).filter((x) => x && ['taille', 'recolte', 'eau', 'note'].includes(x.type) && (dateValide(x.date) || planteValide(x.date))).map((x) => ({ type: x.type, date: x.date, note: texte(x.note, 200) })) }
       : null);
   const l = brut.lieu;
   if (l && texte(l.nom, 80) && Math.abs(l.lat) <= 90 && Math.abs(l.lon) <= 180) g.lieu = { nom: texte(l.nom, 80), lat: Number(l.lat), lon: Number(l.lon) };

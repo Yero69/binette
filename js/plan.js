@@ -55,6 +55,9 @@ export const miniature = ({ cols, lignes, terre }) => `<svg class="mini" viewBox
 export const sous = (potager, [x, y]) =>
   potager.plantations.filter((p) => p.jardin === potager.actif && !p.recolteLe && x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h).sort((a, b) => b.fait - a.fait || a.date.localeCompare(b.date))[0];
 
+/** Fin du dernier geste : le « clic » que le téléphone envoie juste après ne doit pas ouvrir la culture posée. */
+let dernierGeste = -1000;
+
 /**
  * options() donne { forme, valide(zone), fini(zone, simpleTouche) } au moment du geste, ou null pour laisser défiler.
  * Quand options() est null, une simple touche appelle toucher(case).
@@ -106,9 +109,10 @@ export function brancher(svg, { cols, lignes }, options, deplacer, toucher) {
     const fin = ou(ev);
     const touche = fin[0] === depart[0] && fin[1] === depart[1] ? fin : null;
     cacher();
+    dernierGeste = ev.timeStamp;
     o.fini(zone, touche);
   };
-  svg.addEventListener('click', (ev) => { if (!options()) toucher(ou(ev)); });
+  svg.addEventListener('click', (ev) => { if (!options() && ev.timeStamp - dernierGeste > 500) toucher(ou(ev)); });
   svg.addEventListener('pointerup', lever);
   svg.addEventListener('pointercancel', lever);
 }

@@ -7,6 +7,8 @@ App web de suivi de potager, en français, pour iPhone d'abord. Sans dépendance
 - Le DevBlog fait foi. Avant chaque étape, présenter ses points « Proposé, à valider » et attendre l'accord.
 - Ne jamais inventer une donnée de culture : `null` s'affiche « Non renseigné ». Deux sources par espèce.
 - Plantes : dix dans `js/especes.js` (sources françaises), les autres dans `js/base.js`, fabriqué par `outils/importer.py` (ne pas le modifier à la main). Leurs mois sont calculés d'après le gel de la ville. Dessins : `js/legumes.js` et `js/legumes-base.js`.
+- Variétés : `js/varietes.js` donne les mois (semis, plantation, récolte, floraison) et les jours propres à chaque variété, avec leurs sources. On peut le compléter à la main ; ne rien y déduire. Priorité : saisie de l'utilisateur, puis variété, puis espèce (`infoVariete`, `reperes`, `moisArbre`).
+- Verger : `js/arbres.js` donne les repères par espèce. Un arbre ne demande que sa variété, sa date de plantation et son âge ; `mois` ne garde que les mois corrigés à la main.
 - Les modifications se font dans le plan 2D, jamais dans la vue en perspective.
 - Il peut y avoir plusieurs potagers (`jardins`, celui affiché est `actif`). Chacun est une grille de 8 à 48 cases de côté, une case étant notée `y * 100 + x` ; une culture est un rectangle de cases posé sur la terre de son `jardin`. Des gens ont déjà des données : tout changement de format passe par une nouvelle `version` reprise sans perte dans `lireSauvegarde`, avec un test.
 - Le plan s'ouvre verrouillé (`plan.mode` = `lire`) : rien ne s'y trace avant « Modifier », et quitter l'onglet le reverrouille.

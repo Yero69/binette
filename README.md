@@ -10,7 +10,8 @@ Le carnet de ton potager : une app web gratuite, à installer sur l'écran d'acc
 - **Météo** : prévisions, gel, chaleur, vent, besoin d'arrosage, feu vert pour semer
 - **Graines** : stock des sachets, et une bibliothèque illustrée de 126 plantes et plus de 1 200 variétés, avec leurs sources
 - **Idées** : un formulaire pour proposer une amélioration, sur GitHub ou par le partage du téléphone
-- **Verger** : arbres, avec rappels de taille et de récolte
+- **Variétés** : plus de 800 ont leurs propres mois de récolte, de semis ou de plantation, avec leurs sources
+- **Verger** : suivi de chaque arbre d'après sa variété, sa date de plantation et son âge, avec carnet et tâches du mois
 - **Réglages** : ville, visite guidée, export et import. Mode sombre et fonctionnement hors ligne
 
 Pas encore là, car il faut un serveur : notifications, partage entre plusieurs personnes, connexion à Muse.
