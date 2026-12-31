@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { ESPECES } from '../js/especes.js';
-import { MODELES, avis, cases, cle, conflit, croissance, dateValide, duMois, groupes, lireSauvegarde, potagerVide, redessiner, stade, surTerre, taches, tracer, versIso, versNumero } from '../js/potager.js';
+import { MODELES, avancement, avis, cases, cle, conflit, croissance, dateValide, duMois, groupes, lireSauvegarde, potagerVide, redessiner, stade, surTerre, taches, tracer, versIso, versNumero } from '../js/potager.js';
 import { alertes, arrosage, feuVert, gelees, resume } from '../js/meteo.js';
 import { dessiner } from '../js/scene.js';
+import { legume } from '../js/legumes.js';
 
 const auj = versNumero('2027-06-15');
 const plant = (o) => ({ id: 'a', espece: 'laitue', variete: '', x: 2, y: 1, w: 6, h: 1, mode: 'semis', date: '2027-05-01', fait: true, duree: null, recolteLe: null, ...o });
@@ -125,4 +126,11 @@ test('chaque espèce cite deux sources, et le mode hors ligne connaît tous les 
   for (const e of ESPECES) assert.ok(new Set(e.sources).size >= 2, e.nom);
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   for (const d of ['js', 'fonts']) for (const f of readdirSync(new URL(`../${d}`, import.meta.url))) if (!f.startsWith('LICENCE')) assert.ok(sw.includes(`${d}/${f}`), f);
+});
+test('chaque espèce a son légume illustré, et l’avancement est juste', () => {
+  for (const e of ESPECES) assert.ok(legume(e.dessin) && !/NaN|undefined/.test(legume(e.dessin)), e.nom);
+  assert.deepEqual(avancement(plant({ date: '2027-06-01' }), auj), { part: 14 / 42, etape: 1, reste: 28 });
+  assert.equal(avancement(plant(), auj).etape, 4);
+  assert.equal(avancement(plant({ mode: 'plant' }), auj), null);
+  assert.equal(avancement(plant({ fait: false }), auj), null);
 });

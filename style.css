@@ -122,7 +122,6 @@ label input, label select { display: block; width: 100%; min-width: 0; height: 4
 #grille { display: block; width: 100%; height: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: crosshair; }
 #grille text { font: 800 11px Nunito, sans-serif; fill: #1d3227; }
 .deux { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.culture { width: 100%; text-align: left; color: inherit; } .culture .petit { display: block; }
 .etat { flex: none; display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 13px; font-weight: 800; }
 .etat.gris { background: var(--clair); }
 .bloc.nu { padding: 0; }
@@ -153,8 +152,58 @@ label.puce input:checked + span { background: var(--fort); color: #fff; } label.
 .bulle .perso { width: 104px; margin: 0 0 -10px 14px; position: relative; z-index: 1; }
 .bulle .carte { position: relative; padding: 22px 18px 16px; border: 0; } .bulle .fermer { position: absolute; right: 8px; top: 8px; background: none; } .bulle h2 { margin: 0 40px 6px 0; font-size: 22px; }
 .bulle .ligne { justify-content: space-between; margin-top: 14px; } .bulle .ligne > :first-child { flex: none; }
+/* Légumes illustrés */
+.legume { display: block; flex: none; width: 52px; height: 53px; }
+.vignette { padding: 4px; }
+.tache > .legume { flex: none; } .tache > .legume + div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ruban { position: relative; display: flex; gap: 8px; margin: 0 -20px; padding: 4px 20px; overflow-x: auto; scrollbar-width: none; }
+.ruban::-webkit-scrollbar { display: none; }
+.ruban label, .ruban button { position: relative; flex: none; width: 84px; color: var(--encre); }
+.ruban input, .departs input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; }
+.ruban span, .ruban button { display: grid; justify-items: center; align-content: start; gap: 4px; height: 100%; min-height: 96px; padding: 8px 4px; border: 3px solid transparent; border-radius: 20px; background: var(--ouibg); font-size: 13px; font-weight: 800; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
+.ruban button b { display: grid; place-items: center; width: 52px; height: 53px; font: 600 34px/1 Fredoka, sans-serif; }
+.ruban button { background: var(--clair); }
+.ruban input:checked + span { border-color: var(--semer); background: var(--carte); box-shadow: 0 0 0 2px var(--fort) inset; }
+.ruban input:checked + span .legume { scale: 1.12; }
+.ruban input:focus-visible + span, .departs input:focus-visible + span { outline: 3px solid var(--semer); outline-offset: 2px; }
+.cultures { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 12px; }
+.culture { display: grid; justify-items: center; align-content: start; gap: 2px; min-width: 0; padding: 12px 10px 14px; border-radius: 22px; background: linear-gradient(var(--ouibg) 78px, #6b4026 78px 88px, var(--carte) 88px); border: 1px solid var(--bord); text-align: center; line-height: 1.25; overflow-wrap: anywhere; }
+.culture .legume { width: 72px; height: 73px; margin-bottom: 8px; }
+.culture.prevu { border: 2px dashed var(--semer); } .culture.prevu .legume { opacity: 0.6; }
+.culture.pret { border: 2px solid var(--recolter); }
+.culture.fini { background: var(--carte); } .culture.fini .legume { filter: grayscale(0.5); }
+.jauge { display: block; width: 100%; height: 10px; margin-top: 8px; border-radius: 5px; background: var(--clair); overflow: hidden; }
+.jauge i { display: block; height: 100%; border-radius: 5px; background: var(--terre); } .jauge.prete i { background: var(--recolter); }
+.scenette { position: relative; height: 150px; margin-top: 14px; border-radius: 22px; background: var(--fond); overflow: hidden; }
+.scenette > svg:first-child { display: block; width: 100%; height: 100%; }
+.heros { position: absolute; right: 9%; bottom: 14px; width: 116px; height: 118px; }
+.phrase { margin-top: 14px; font: 600 20px/1.25 Fredoka, sans-serif; text-align: center; }
+.etapes { display: grid; grid-template-columns: repeat(5, 1fr); margin: 14px 0 0; padding: 0; list-style: none; text-align: center; font-size: 12px; font-weight: 700; color: var(--gris); }
+.etapes li { position: relative; padding-top: 24px; }
+.etapes li::before { content: ''; position: absolute; left: 50%; top: 2px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--clair); z-index: 1; }
+.etapes li + li::after { content: ''; position: absolute; right: 50%; top: 7px; width: 100%; height: 4px; background: var(--clair); }
+.etapes .passee::before, .etapes .passee::after, .etapes li.ici::after { background: var(--terre); }
+.etapes .ici { color: var(--encre); font-weight: 800; } .etapes .ici::before { width: 20px; height: 20px; margin-left: -10px; top: -1px; background: var(--semer); box-shadow: 0 0 0 3px var(--fort); }
+.large { width: 100%; min-height: 52px; margin-top: 16px; font-size: 17px; border-radius: 26px; }
+.outils { display: flex; gap: 8px; margin-top: 10px; }
+.outil { flex: 1; min-width: 0; min-height: 64px; padding: 8px 2px; border-radius: 18px; background: var(--clair); font-size: 13px; font-weight: 800; }
+.outil svg { display: block; width: 24px; height: 24px; margin: 0 auto 3px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.outil.danger { background: #fbe3dc; color: #8c2a14; }
+.plis summary { font-weight: 800; font-size: 15px; min-height: 44px; line-height: 44px; } .carte.plis { padding: 4px 14px 10px; } form .plis { margin: 0; } form .plis label + datalist + label { margin-top: 12px; }
+.departs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .departs label { position: relative; }
+.departs span { display: grid; justify-items: center; height: 100%; padding: 8px; border: 3px solid transparent; border-radius: 20px; background: var(--clair); text-align: center; font-size: 13px; line-height: 1.3; }
+.departs b { color: var(--encre); font-size: 16px; } .departs svg { width: 70px; height: 56px; }
+.departs input:checked + span { border-color: var(--semer); background: var(--carte); box-shadow: 0 0 0 2px var(--fort) inset; }
+.jours { display: flex; gap: 8px; margin-bottom: -6px; } .jours button { flex: 1; min-height: 44px; padding: 4px; border-radius: 22px; background: var(--clair); font-weight: 800; font-size: 14px; } .jours button[aria-pressed='true'] { background: var(--fort); color: #fff; }
+.bravo { display: flex; justify-content: center; align-items: end; gap: 8px; margin-top: 14px; padding: 18px 10px 0; border-radius: 22px; background: radial-gradient(circle at 50% 120%, var(--cercle) 62%, var(--fond) 62.5%); } .bravo > div { width: 130px; } .bravo .saute { width: 110px; height: 112px; margin-bottom: 8px; }
+@media (prefers-reduced-motion: no-preference) {
+  .saute { animation: saute 0.7s ease-out 2; } .anime .heros { animation: arrive 0.35s ease-out; }
+  .jauge i { transition: width 0.4s; }
+}
+@keyframes saute { 40% { translate: 0 -22px; rotate: -8deg; } 70% { translate: 0 0; rotate: 5deg; } }
+@keyframes arrive { from { scale: 0.7; translate: 0 20px; } }
 @media (prefers-color-scheme: dark) {
   :root { --encre: #eaf2ea; --gris: #a9b8ad; --bord: #2f3d34; --carte: #1b2520; --champ: #46574c; --clair: #2c3931; --herbe: #56783f; --rouge: #ff9d86; --ouibg: #24452f; --nonbg: #55401c; }
-  .btn.danger { background: #4a251c; color: #ffb9a6; }
+  .btn.danger, .outil.danger { background: #4a251c; color: #ffb9a6; }
   #message { background: #eaf2ea; color: #1d3227; }
 }

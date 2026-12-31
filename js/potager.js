@@ -91,6 +91,15 @@ export function croissance(p, n, auj) {
   return Math.min(1, (n - r.debut) / (r.pret - r.debut));
 }
 
+/** Avancement au jour auj : part de 0 à 1, étape, jours restants. null si la durée est inconnue ou la culture pas commencée. */
+export const ETAPES = ['Semis', 'Levée', 'Croissance', 'Mature', 'À récolter'];
+export function avancement(p, auj) {
+  const r = reperes(p, auj);
+  if (!p.fait || p.recolteLe || !r.pret) return null;
+  const part = Math.max(0, Math.min(1, (auj - r.debut) / (r.pret - r.debut)));
+  return { part, etape: part >= 1 ? 4 : part >= 0.8 ? 3 : part >= 0.35 ? 2 : part >= 0.1 ? 1 : 0, reste: Math.max(0, r.pret - auj) };
+}
+
 export function stade(p, auj) {
   if (p.recolteLe) return 'Récolté';
   if (!p.fait) return 'Prévu';

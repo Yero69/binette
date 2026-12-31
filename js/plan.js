@@ -1,6 +1,7 @@
 // Plan 2D : dessin de la grille et tracé au doigt.
 import { espece } from './especes.js';
-import { COLS, LIGNES, cases, croissance, stade, tracer, xy } from './potager.js';
+import { legume } from './legumes.js';
+import { COLS, LIGNES, cases, stade, tracer, xy } from './potager.js';
 import { vignette } from './scene.js';
 
 const C = 24; // taille d'une case dans le dessin
@@ -17,17 +18,17 @@ export function dessinPlan(potager, auj, photo) {
   const cultures = actives.map((p) => {
     const e = espece(p.espece);
     const x = p.x * C, y = p.y * C, w = p.w * C, h = p.h * C;
-    const cx = x + w / 2, cy = y + h / 2;
-    const long = Math.max(p.w, p.h);
     const c = COULEURS[stade(p, auj)] ?? '#8fd14f';
-    const nom = e.nom.length > long * 3 ? e.nom.slice(0, long * 3 - 1) + '.' : e.nom;
-    const g = p.fait ? croissance(p, auj, auj) ?? 1 : 0.4;
-    const plantes = cases(p).map((k) => { const [i, j] = xy(k); return `<g transform="translate(${i * C + C / 2} ${j * C + 19}) scale(${e.dessin === 'tomate' ? 0.42 : 0.72})">${image(e.dessin, g)}</g>`; }).join('');
+    const plantes = cases(p).map((k) => { const [i, j] = xy(k); return `<use href="#l-${e.dessin}" x="${i * C + 2}" y="${j * C + 2}" width="${C - 4}" height="${C - 4}"/>`; }).join('');
+    // une plante ajoutée par l'utilisateur emprunte un dessin : on écrit aussi son nom
+    const long = Math.max(p.w, p.h);
+    const nom = e.perso && long >= 3 ? e.nom.slice(0, long * 3).replace(/[&<]/g, '') : '';
     const l = nom.length * 6.4 + 10;
-    const etiquette = long >= 3 ? `<g transform="translate(${cx} ${cy})${p.h > p.w ? ' rotate(-90)' : ''}"><rect x="${-l / 2}" y="-7.5" width="${l}" height="15" rx="7.5" fill="${c}"/><text y="4" text-anchor="middle">${nom.replace(/[&<]/g, '')}</text></g>` : '';
-    return `<g><rect x="${x + 1.5}" y="${y + 1.5}" width="${w - 3}" height="${h - 3}" rx="7" fill="${c}" fill-opacity="${p.fait ? 0.35 : 0.12}" stroke="${c}" stroke-width="2"${p.fait ? '' : ' stroke-dasharray="5 4"'}/>${plantes}${etiquette}</g>`;
+    const etiquette = nom ? `<g transform="translate(${x + w / 2} ${y + h / 2})${p.h > p.w ? ' rotate(-90)' : ''}"><rect x="${-l / 2}" y="-7.5" width="${l}" height="15" rx="7.5" fill="${c}"/><text y="4" text-anchor="middle">${nom}</text></g>` : '';
+    return `<g><rect x="${x + 1.5}" y="${y + 1.5}" width="${w - 3}" height="${h - 3}" rx="7" fill="${c}" fill-opacity="${p.fait ? 0.35 : 0.12}" stroke="${c}" stroke-width="2"${p.fait ? '' : ' stroke-dasharray="5 4"'}/><g${p.fait ? '' : ' opacity="0.6"'}>${plantes}</g>${etiquette}</g>`;
   }).join('');
   return `<svg id="grille" viewBox="-1 -1 ${COLS * C + 2} ${LIGNES * C + 2}" role="img" aria-label="Plan du potager, vu de dessus">
+    <defs>${[...new Set(actives.map((p) => espece(p.espece).dessin))].map((d) => `<symbol id="l-${d}" viewBox="0 0 100 102">${legume(d)}</symbol>`).join('')}</defs>
     <rect width="${COLS * C}" height="${LIGNES * C}" fill="var(--herbe)"/>
     ${photo ? `<image href="${photo}" width="${COLS * C}" height="${LIGNES * C}" preserveAspectRatio="xMidYMid meet"/>` : ''}
     <g fill="#6b4026"${photo ? ' fill-opacity="0.45"' : ''}>${terre}</g>

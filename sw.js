@@ -1,8 +1,8 @@
 // Réseau d'abord, pour recevoir les mises à jour ; copie locale si le téléphone est hors ligne.
-const CACHE = 'binette-2';
+const CACHE = 'binette-3';
 const FICHIERS = [
   './', 'style.css', 'manifest.webmanifest', 'icons/icone.svg', 'icons/icone-180.png', 'icons/icone-192.png',
-  'js/app.js', 'js/especes.js', 'js/mascotte.js', 'js/meteo.js', 'js/plan.js', 'js/potager.js', 'js/saison.js', 'js/scene.js', 'js/stockage.js', 'js/tuto.js',
+  'js/app.js', 'js/especes.js', 'js/legumes.js', 'js/mascotte.js', 'js/meteo.js', 'js/plan.js', 'js/potager.js', 'js/saison.js', 'js/scene.js', 'js/stockage.js', 'js/tuto.js',
   'fonts/fredoka-latin-600-normal.woff2', 'fonts/nunito-latin-500-normal.woff2',
   'fonts/nunito-latin-700-normal.woff2', 'fonts/nunito-latin-800-normal.woff2',
 ];
