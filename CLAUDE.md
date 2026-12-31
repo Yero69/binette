@@ -11,4 +11,5 @@ App web de suivi de potager, en français, pour iPhone d'abord. Sans dépendance
 - Le plan est une grille de 16 × 14 cases ; une culture est un rectangle de cases posé sur la terre.
 - `js/potager.js` calcule, `js/meteo.js` interroge Open-Meteo, `js/plan.js` gère la grille, `js/scene.js` la vue illustrée, `js/stockage.js` est le seul à toucher aux données, `js/app.js` affiche.
 - Tout nouveau fichier de l'app s'ajoute à la liste de `sw.js`, en changeant le numéro de `CACHE`.
+- Idées remises à plus tard : `IDEES.md`.
 - Dépôt public : aucune donnée personnelle ni clé.
