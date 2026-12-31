@@ -19,32 +19,45 @@ export function lancer(saison, fini) {
   el.setAttribute('aria-label', 'Visite de Binette');
   document.body.append(el);
   fond.forEach((e) => (e.inert = true));
-  let n = 0;
-  const quitter = () => { el.remove(); removeEventListener('resize', montrer); removeEventListener('keydown', touche); fond.forEach((e) => (e.inert = false)); scrollTo(0, 0); fini(); };
+  let n = 0, cible = null, vu = '', suivi = 0;
+  const quitter = () => { cancelAnimationFrame(suivi); el.remove(); removeEventListener('keydown', touche); fond.forEach((e) => (e.inert = false)); scrollTo(0, 0); fini(); };
   const touche = (ev) => ev.key === 'Escape' && quitter();
   function montrer() {
-    const [cible, pose, titre, texte] = PAS[n];
-    const c = cible && document.querySelector(cible);
-    scrollTo(0, 0);
-    if (c && !c.closest('nav')) { const r = c.getBoundingClientRect(); if (r.bottom > innerHeight * 0.6) scrollTo(0, r.top - 10); }
-    const r = c?.getBoundingClientRect();
-    const haut = r ? Math.max(6, r.top) : 0, bas = r ? Math.min(innerHeight - 6, r.bottom) : 0;
-    el.innerHTML = `<div class="trou" style="${r ? `left:${Math.max(6, r.left)}px;top:${haut}px;width:${Math.min(innerWidth - 12, r.width)}px;height:${bas - haut}px` : 'left:50%;top:-40px;width:0;height:0'}"></div>
+    const [c, pose, titre, texte] = PAS[n];
+    cible = c;
+    el.innerHTML = `<div class="trou"></div>
       <div class="bulle"><div class="perso">${mascotte(pose, saison)}</div><div class="carte"><button class="fermer" data-t="quitter" aria-label="Quitter la visite">×</button><h2>${titre}</h2><p>${texte}</p>
       <div class="ligne"><button class="btn clair" data-t="${n ? 'avant' : 'quitter'}">${n ? 'Retour' : 'Passer'}</button><span class="petit">${n + 1} / ${PAS.length}</span><button class="btn fort" data-t="apres">${n === 0 ? "C'est parti" : n === PAS.length - 1 ? 'Terminer' : 'Suivant'}</button></div></div></div>`;
-    const bulle = el.querySelector('.bulle');
-    const h = bulle.offsetHeight;
-    let top = (innerHeight - h) / 2;
-    if (r && c.closest('nav')) top = haut - h - 10;
-    else if (r) {
-      // la bulle va dessous ; la partie éclairée se raccourcit pour lui laisser la place
-      const visible = Math.min(bas - haut, innerHeight - h - haut - 20);
-      el.querySelector('.trou').style.height = `${visible}px`;
-      top = haut + visible + 12;
-    }
-    bulle.style.top = `${Math.max(6, Math.min(top, innerHeight - h - 6))}px`;
+    scrollTo(0, 0);
+    const r = c && !c.startsWith('nav') && document.querySelector(c)?.getBoundingClientRect();
+    if (r && r.bottom > innerHeight * 0.6) scrollTo(0, r.top - 10);
+    vu = '';
+    placer();
     el.querySelector('[data-t=apres]').focus({ preventScroll: true });
   }
+  /** Place la lumière et la bulle d'après la position réelle de la cible, sans rien faire si rien n'a bougé. */
+  function placer() {
+    const cadre = el.getBoundingClientRect(), W = cadre.width, H = cadre.height;
+    const bulle = el.querySelector('.bulle'), trou = el.querySelector('.trou');
+    const r = cible && document.querySelector(cible)?.getBoundingClientRect();
+    const h = bulle.offsetHeight;
+    const etat = [W, H, h, r?.left, r?.top, r?.width, r?.height].join();
+    if (etat === vu) return;
+    vu = etat;
+    let zone = [W / 2, -40, 0, 0], top = (H - h) / 2;
+    if (r) {
+      const x = Math.max(6, r.left - cadre.left), haut = Math.max(6, r.top - cadre.top), bas = Math.min(H - 6, r.bottom - cadre.top);
+      // la bulle va dessous, et la partie éclairée se raccourcit pour lui laisser la place ; sinon dessus
+      const visible = Math.min(bas - haut, H - h - haut - 20);
+      const dessous = visible >= Math.min(90, bas - haut);
+      zone = [x, haut, Math.min(W - 6, r.right - cadre.left) - x, Math.max(0, dessous ? visible : bas - haut)];
+      top = dessous ? haut + visible + 12 : haut - h - 12;
+    }
+    ['left', 'top', 'width', 'height'].forEach((k, i) => (trou.style[k] = `${zone[i]}px`));
+    bulle.style.top = `${Math.max(6, Math.min(top, H - h - 6))}px`;
+  }
+  // La page peut bouger derrière (météo reçue, police chargée, barre de Safari) : on suit la cible à chaque image.
+  const suivre = () => { placer(); suivi = requestAnimationFrame(suivre); };
   el.addEventListener('click', (ev) => {
     const a = ev.target.closest('[data-t]')?.dataset.t;
     if (!a) return;
@@ -52,7 +65,7 @@ export function lancer(saison, fini) {
     n += a === 'apres' ? 1 : -1;
     montrer();
   });
-  addEventListener('resize', montrer);
   addEventListener('keydown', touche);
   montrer();
+  suivre();
 }

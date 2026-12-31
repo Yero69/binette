@@ -314,17 +314,25 @@ export function dessiner(t, terreCases, plants) {
   const X = (x) => ox + (x - x0) * e, Y = (y) => oy + (y - y0) * e;
   const la = new Set(terreCases.map((c) => c.join()));
   const Z = 0.25;
-  for (const [x, y] of [...terreCases].sort((a, b) => a[0] + a[1] - b[0] - b[1])) {
-    const a = X(x), b = X(x + 1), c = Y(y), d = Y(y + 1);
+  // une bande par suite de cases : beaucoup plus léger sur un grand terrain
+  const bandes = [];
+  for (const [x, y] of [...terreCases].sort((a, b) => a[1] - b[1] || a[0] - b[0])) {
+    const s = bandes.at(-1);
+    const pareil = (dy) => la.has(`${x},${y + dy}`) === la.has(`${x - 1},${y + dy}`);
+    if (s && s.y === y && s.x + s.n === x && pareil(1) && pareil(-1)) s.n++;
+    else bandes.push({ x, y, n: 1 });
+  }
+  for (const { x, y, n } of bandes) {
+    const a = X(x), b = X(x + n), c = Y(y), d = Y(y + 1);
     const bord = (p, q) => l('M' + pt(p) + 'L' + pt(q), '#e2a45c', 3.4);
     if (!la.has(`${x},${y + 1}`)) f(poly(P(a, d, 0), P(b, d, 0), P(b, d, Z), P(a, d, Z)), '#c98a45');
-    if (!la.has(`${x + 1},${y}`)) f(poly(P(b, c, 0), P(b, d, 0), P(b, d, Z), P(b, c, Z)), '#a8652f');
+    if (!la.has(`${x + n},${y}`)) f(poly(P(b, c, 0), P(b, d, 0), P(b, d, Z), P(b, c, Z)), '#a8652f');
     o.push({ d: poly(P(a, c, Z), P(b, c, Z), P(b, d, Z), P(a, d, Z)), f: terre, s: terre, w: 0.8 });
     l('M' + pt(P(a, (c + d) / 2, Z)) + 'L' + pt(P(b, (c + d) / 2, Z)), neige ? '#8a6f5f' : '#55301b', Math.min(4, 6 * e));
     if (!la.has(`${x},${y - 1}`)) bord(P(a, c, Z), P(b, c, Z));
     if (!la.has(`${x - 1},${y}`)) bord(P(a, c, Z), P(a, d, Z));
     if (!la.has(`${x},${y + 1}`)) bord(P(a, d, Z), P(b, d, Z));
-    if (!la.has(`${x + 1},${y}`)) bord(P(b, c, Z), P(b, d, Z));
+    if (!la.has(`${x + n},${y}`)) bord(P(b, c, Z), P(b, d, Z));
   }
   const pl = [];
   const k = Math.max(0.55, Math.min(1, e / 0.8));
@@ -332,9 +340,10 @@ export function dessiner(t, terreCases, plants) {
   for (const { dessin, nombre, x, y, w, h, g } of plants) {
     const long = Math.max(w, h), court = Math.min(w, h);
     const n = Math.max(1, Math.round((long * e) / ((2.2 / (nombre - 1)) * k)));
-    for (let j = 0; j < court; j++)
+    const rangs = Math.max(1, Math.min(court, Math.round((court * e) / 0.3)));
+    for (let j = 0; j < rangs; j++)
       for (let i = 0; i < n; i++) {
-        const u = ((i + 0.5) * long) / n, v = j + 0.5;
+        const u = ((i + 0.5) * long) / n, v = ((j + 0.5) * court) / rangs;
         const px = X(x + (w >= h ? u : v)), py = Y(y + (w >= h ? v : u));
         pl.push([px + py, dessin, px, py, Math.max(0.03, g * (0.9 + (0.1 * ((i * 7 + j * 3) % 3)) / 2)), k]);
       }

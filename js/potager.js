@@ -2,8 +2,9 @@
 import { ARBRES, BONS, ESPECES, ETUDES, MAUVAIS, ROTATION, definirPerso, espece, toutes } from './especes.js';
 
 export const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
-export const COLS = 16;
-export const LIGNES = 14;
+// Taille d'un potager, en cases.
+export const MIN = 8;
+export const MAX = 48;
 const JOUR_MS = 86400000;
 
 export const versNumero = (iso) => Math.round(Date.parse(iso + 'T00:00:00Z') / JOUR_MS);
@@ -23,14 +24,14 @@ export function position(n) {
   return d.getUTCMonth() + (d.getUTCDate() - 1) / long;
 }
 
-// Le plan est une grille de 16 × 14 cases. Une case de terre est notée y * 16 + x.
-export const cle = (x, y) => y * COLS + x;
+// Chaque potager est une grille de cols × lignes cases. Une case de terre est notée y * 100 + x.
+export const cle = (x, y) => y * 100 + x;
 export function cases({ x, y, w, h }) {
   const l = [];
   for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) l.push(cle(i, j));
   return l;
 }
-export const xy = (c) => [c % COLS, Math.floor(c / COLS)];
+export const xy = (c) => [c % 100, Math.floor(c / 100)];
 const dessinDe = (plus, moins = []) => {
   const s = new Set(plus.flatMap(cases));
   for (const c of moins.flatMap(cases)) s.delete(c);
@@ -43,9 +44,14 @@ export const MODELES = {
   vide: ['Page blanche', []],
 };
 
+export const nouveauJardin = (id, nom, modele = 'u', cols = 16, lignes = 14, pas = 50) => ({ id, nom, pas, cols, lignes, terre: MODELES[modele][1] });
+/** Potager affiché, ou celui demandé. */
+export const jardin = (g, id = g.actif) => g.jardins.find((j) => j.id === id);
+
 export const potagerVide = () => ({
-  version: 2,
-  plan: { pas: 50, terre: MODELES.u[1] },
+  version: 3,
+  jardins: [nouveauJardin('j1', 'Mon potager')],
+  actif: 'j1',
   plantations: [],
   especes: [],
   graines: [],
@@ -55,8 +61,8 @@ export const potagerVide = () => ({
   reglages: { astuces: true, tutoVu: false },
 });
 
-const croise = (a, b, marge = 0) => a.x < b.x + b.w + marge && b.x < a.x + a.w + marge && a.y < b.y + b.h + marge && b.y < a.y + a.h + marge;
-export const surTerre = (plan, zone) => zone.x >= 0 && zone.y >= 0 && zone.x + zone.w <= COLS && zone.y + zone.h <= LIGNES && cases(zone).every((c) => plan.terre.includes(c));
+const croise = (a, b, marge = 0) => a.jardin === b.jardin && a.x < b.x + b.w + marge && b.x < a.x + a.w + marge && a.y < b.y + b.h + marge && b.y < a.y + a.h + marge;
+export const surTerre = (plan, zone) => zone.x >= 0 && zone.y >= 0 && zone.x + zone.w <= plan.cols && zone.y + zone.h <= plan.lignes && cases(zone).every((c) => plan.terre.includes(c));
 
 /** Zone couverte par un tracé, selon la forme choisie. Un rang reste droit : le plus grand côté l'emporte. */
 export function tracer(forme, a, b) {
@@ -65,11 +71,26 @@ export function tracer(forme, a, b) {
   return { x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), w: Math.abs(a[0] - b[0]) + 1, h: Math.abs(a[1] - b[1]) + 1 };
 }
 
-/** Change la terre du plan. Renvoie null si une culture en place serait effacée. */
-export function redessiner(potager, terre) {
-  const s = new Set(terre);
-  if (potager.plantations.some((p) => !p.recolteLe && !cases(p).every((c) => s.has(c)))) return null;
-  return { ...potager, plan: { ...potager.plan, terre: [...s].sort((a, b) => a - b) } };
+const changer = (g, j) => ({ ...g, jardins: g.jardins.map((x) => (x.id === j.id ? j : x)) });
+/** Change la terre du potager affiché, en l'agrandissant au besoin. Renvoie null si une culture en place serait effacée. */
+export function redessiner(g, terre) {
+  const j = jardin(g), s = new Set(terre);
+  if (g.plantations.some((p) => p.jardin === j.id && !p.recolteLe && !cases(p).every((c) => s.has(c)))) return null;
+  const l = [...s].sort((a, b) => a - b);
+  return changer(g, { ...j, cols: Math.max(j.cols, ...l.map((c) => xy(c)[0] + 1)), lignes: Math.max(j.lignes, ...l.map((c) => xy(c)[1] + 1)), terre: l });
+}
+
+/** Ajoute (n > 0) ou enlève de l'herbe d'un côté. Renvoie le potager, ou la raison du refus : « taille » ou « occupe ». */
+export function ajuster(g, cote, n) {
+  const j = jardin(g);
+  const large = cote === 'gauche' || cote === 'droite', debut = cote === 'gauche' || cote === 'haut';
+  const dim = large ? 'cols' : 'lignes', t = j[dim] + n;
+  if (t < MIN || t > MAX) return 'taille';
+  const dedans = (a, long) => (debut ? a + n >= 0 : a + long <= t);
+  const miennes = g.plantations.filter((p) => p.jardin === j.id);
+  if (!j.terre.every((c) => dedans(xy(c)[large ? 0 : 1], 1)) || !miennes.every((p) => (large ? dedans(p.x, p.w) : dedans(p.y, p.h)))) return 'occupe';
+  const dx = debut && large ? n : 0, dy = debut && !large ? n : 0;
+  return { ...changer(g, { ...j, [dim]: t, terre: j.terre.map((c) => c + cle(dx, dy)) }), plantations: g.plantations.map((p) => (p.jardin === j.id ? { ...p, x: p.x + dx, y: p.y + dy } : p)) };
 }
 
 /** Texte sans accent ni majuscule, pour comparer et chercher. */
@@ -243,18 +264,19 @@ const entier = (n, a, b) => Number.isInteger(n) && n >= a && n <= b;
 
 // Première version : cinq planches de trois rangs.
 const PLANCHES = { l1: [5, 0], l2: [11, 0], l3: [0, 6], l4: [6, 6], l5: [11, 10] };
-function depuisV1(b) {
-  return {
-    ...b, version: 2,
-    plan: { pas: 50, terre: dessinDe(Object.values(PLANCHES).map(([x, y]) => ({ x, y, w: 5, h: 3 }))) },
-    plantations: Array.isArray(b.plantations) ? b.plantations.map((p) => (PLANCHES[p?.lit] && entier(p.rang, 0, 2) ? { ...p, x: PLANCHES[p.lit][0], y: PLANCHES[p.lit][1] + p.rang, w: 5, h: 1 } : null)) : null,
-  };
-}
+const seul = (b, pas, terre, plantations) => ({ ...b, version: 3, actif: 'j1', jardins: [{ ...nouveauJardin('j1', 'Mon potager'), pas, terre }], plantations: plantations.map((p) => p && { ...p, jardin: 'j1' }) });
+const depuisV1 = (b) =>
+  seul(b, 50, dessinDe(Object.values(PLANCHES).map(([x, y]) => ({ x, y, w: 5, h: 3 }))), b.plantations.map((p) => (PLANCHES[p?.lit] && entier(p.rang, 0, 2) ? { ...p, x: PLANCHES[p.lit][0], y: PLANCHES[p.lit][1] + p.rang, w: 5, h: 1 } : null)));
+// Deuxième version : un seul potager de 16 × 14 cases, notées y * 16 + x.
+const depuisV2 = (b) => seul(b, b.plan.pas, b.plan.terre.filter((c) => entier(c, 0, 16 * 14 - 1)).map((c) => cle(c % 16, Math.floor(c / 16))), b.plantations);
 
 /** Relit une sauvegarde : refuse un fichier étranger, écarte ce qui est illisible. */
 export function lireSauvegarde(brut) {
-  if (brut?.version === 1) brut = depuisV1(brut);
-  if (brut?.version !== 2 || !Array.isArray(brut.plantations) || !Array.isArray(brut.plan?.terre)) throw new Error('Ce fichier n’est pas une sauvegarde Binette.');
+  if (Array.isArray(brut?.plantations)) {
+    if (brut.version === 1) brut = depuisV1(brut);
+    else if (brut.version === 2 && Array.isArray(brut.plan?.terre)) brut = depuisV2(brut);
+  }
+  if (brut?.version !== 3 || !Array.isArray(brut.plantations) || !Array.isArray(brut.jardins)) throw new Error('Ce fichier n’est pas une sauvegarde Binette.');
   const g = potagerVide();
   let ignorees = 0;
   const vus = new Set();
@@ -266,14 +288,21 @@ export function lireSauvegarde(brut) {
     }
     return l;
   };
-  g.plan = { pas: [25, 50, 100].includes(brut.plan.pas) ? brut.plan.pas : 50, terre: [...new Set(brut.plan.terre.filter((c) => entier(c, 0, COLS * LIGNES - 1)))].sort((a, b) => a - b) };
+  g.jardins = garder(brut.jardins, (x) => {
+    if (!entier(x.cols, MIN, MAX) || !entier(x.lignes, MIN, MAX) || !Array.isArray(x.terre)) return null;
+    const terre = [...new Set(x.terre.filter((c) => entier(c, 0, cle(MAX, MAX)) && xy(c)[0] < x.cols && xy(c)[1] < x.lignes))].sort((a, b) => a - b);
+    return { id: x.id, nom: texte(x.nom, 40) || 'Potager', pas: [25, 50, 100].includes(x.pas) ? x.pas : 50, cols: x.cols, lignes: x.lignes, terre };
+  });
+  if (!g.jardins.length) throw new Error('Cette sauvegarde ne contient aucun potager lisible.');
+  g.actif = jardin(g, brut.actif)?.id ?? g.jardins[0].id;
   g.especes = garder(brut.especes, (e) => (texte(e.nom) && ESPECES.some((x) => x.id === e.dessin) && !ESPECES.some((x) => x.id === e.id) ? { id: e.id, nom: texte(e.nom), dessin: e.dessin } : null));
   const connues = new Set([...ESPECES, ...g.especes].map((e) => e.id));
   g.plantations = garder(brut.plantations, (p) => {
     if (!connues.has(p.espece) || !dateValide(p.date) || !['semis', 'plant'].includes(p.mode)) return null;
-    if (![p.x, p.y].every((n) => entier(n, 0, 15)) || ![p.w, p.h].every((n) => entier(n, 1, 16)) || p.x + p.w > COLS || p.y + p.h > LIGNES) return null;
+    const j = jardin(g, p.jardin);
+    if (!j || ![p.x, p.y].every((n) => entier(n, 0, MAX)) || ![p.w, p.h].every((n) => entier(n, 1, MAX)) || p.x + p.w > j.cols || p.y + p.h > j.lignes) return null;
     return {
-      id: p.id, espece: p.espece, variete: texte(p.variete), x: p.x, y: p.y, w: p.w, h: p.h, mode: p.mode, date: p.date, fait: p.fait === true,
+      id: p.id, jardin: j.id, espece: p.espece, variete: texte(p.variete), x: p.x, y: p.y, w: p.w, h: p.h, mode: p.mode, date: p.date, fait: p.fait === true,
       duree: entier(p.duree, 1, 730) ? p.duree : null, recolteLe: dateValide(p.recolteLe) ? p.recolteLe : null,
     };
   });

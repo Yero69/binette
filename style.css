@@ -118,8 +118,8 @@ label input, label select { display: block; width: 100%; min-width: 0; height: 4
 .choix button { flex: 1; min-height: 44px; padding: 4px 8px; border-radius: 20px; background: none; font-weight: 800; font-size: 14px; }
 .choix button[aria-pressed='true'] { background: var(--fort); color: #fff; }
 .filtre { align-self: start; } .filtre[aria-pressed='true'] { background: var(--semer); color: #1d3227; }
-.grille { border-radius: 14px; overflow: hidden; border: 2px solid var(--bord); }
-#grille { display: block; width: 100%; height: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: crosshair; }
+.grille { border-radius: 14px; overflow: auto; max-height: 72vh; border: 2px solid var(--bord); overscroll-behavior: contain; } .grille.main { border-color: var(--semer); overscroll-behavior: auto; } .grille.main #grille { touch-action: auto; cursor: grab; }
+#grille { display: block; width: 100%; max-width: none; height: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: crosshair; }
 #grille text { font: 800 11px Nunito, sans-serif; fill: #1d3227; }
 .deux { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .etat { flex: none; display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 13px; font-weight: 800; }
@@ -146,9 +146,9 @@ label.puce { position: relative; } label.puce input { position: absolute; inset:
 label.puce span { display: grid; place-items: center; height: 44px; border-radius: 12px; background: var(--clair); color: var(--encre); }
 label.puce input:checked + span { background: var(--fort); color: #fff; } label.puce input:focus-visible + span { outline: 3px solid var(--semer); }
 [hidden] { display: none !important; }
-#tuto { position: fixed; inset: 0; z-index: 5; overflow: hidden; }
+#tuto { position: fixed; inset: 0; z-index: 5; overflow: hidden; touch-action: none; }
 .trou { position: absolute; border-radius: 24px; box-shadow: 0 0 0 4px var(--semer), 0 0 0 200vmax rgb(12 40 26 / 0.78); }
-.bulle { position: absolute; left: max(16px, calc(50% - 240px)); right: max(16px, calc(50% - 240px)); }
+.bulle { max-height: calc(100% - 12px); overflow-y: auto; position: absolute; left: max(16px, calc(50% - 240px)); right: max(16px, calc(50% - 240px)); }
 .bulle .perso { width: 104px; margin: 0 0 -10px 14px; position: relative; z-index: 1; }
 .bulle .carte { position: relative; padding: 22px 18px 16px; border: 0; } .bulle .fermer { position: absolute; right: 8px; top: 8px; background: none; } .bulle h2 { margin: 0 40px 6px 0; font-size: 22px; }
 .bulle .ligne { justify-content: space-between; margin-top: 14px; } .bulle .ligne > :first-child { flex: none; }
@@ -217,6 +217,16 @@ textarea { width: 100%; padding: 12px 14px; border: 1px solid var(--champ); bord
 .barre + .petit { margin-top: 10px; }
 @media (max-width: 360px) { nav button { font-size: 10px; } }
 a.btn { display: grid; place-items: center; text-decoration: none; }
+/* Plusieurs potagers, zoom et taille de l'espace */
+.puces .ajout { border: 2px dashed var(--champ); background: none; } .jardins { margin-bottom: 12px; }
+.barre-plan { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: -4px; }
+.barre-plan button { min-width: 44px; min-height: 44px; padding: 4px 14px; border-radius: 22px; background: var(--clair); font-weight: 800; font-size: 14px; }
+.barre-plan button[data-act='zoom'] { padding: 0; font-size: 22px; } .barre-plan button[aria-pressed='true'] { background: var(--semer); color: #1d3227; }
+.barre-plan .droite, .barre-plan .oter { margin-left: auto; } .barre-plan .oter { background: #8c2a14; color: #fff; }
+.cotes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; } .cotes > div { display: flex; align-items: center; justify-content: space-between; border-radius: 22px; background: var(--clair); font-weight: 800; font-size: 14px; text-align: center; }
+.cotes button { flex: none; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: var(--fort); color: #fff; font-size: 22px; font-weight: 800; }
+.mini { width: 100%; max-width: 110px; height: auto; border-radius: 8px; } .departs .mini { width: 100%; height: auto; }
+@media (max-height: 520px) { .bulle .perso { display: none; } }
 @media (prefers-color-scheme: dark) {
   :root { --encre: #eaf2ea; --gris: #a9b8ad; --bord: #2f3d34; --carte: #1b2520; --champ: #46574c; --clair: #2c3931; --herbe: #56783f; --rouge: #ff9d86; --ouibg: #24452f; --nonbg: #55401c; }
   .btn.danger, .outil.danger { background: #4a251c; color: #ffb9a6; }

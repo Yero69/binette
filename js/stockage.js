@@ -23,7 +23,10 @@ export function charger() {
   const texte = localStorage.getItem(CLE);
   if (!texte) return potagerVide();
   try {
-    return lireSauvegarde(JSON.parse(texte)).potager;
+    const brut = JSON.parse(texte);
+    const { potager } = lireSauvegarde(brut);
+    if (brut.version !== potager.version) localStorage.setItem(`${CLE}.v${brut.version}`, texte); // copie de l'ancien format, par prudence
+    return potager;
   } catch {
     localStorage.setItem(CLE + '.illisible', texte); // ne rien perdre en repartant de zéro
     return potagerVide();

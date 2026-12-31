@@ -1,5 +1,5 @@
 // Réseau d'abord, pour recevoir les mises à jour ; copie locale si le téléphone est hors ligne.
-const CACHE = 'binette-4';
+const CACHE = 'binette-5';
 const FICHIERS = [
   './', 'style.css', 'manifest.webmanifest', 'icons/icone.svg', 'icons/icone-180.png', 'icons/icone-192.png',
   'js/app.js', 'js/base.js', 'js/especes.js', 'js/legumes-base.js', 'js/legumes.js', 'js/mascotte.js', 'js/meteo.js', 'js/plan.js', 'js/potager.js', 'js/saison.js', 'js/scene.js', 'js/stockage.js', 'js/tuto.js', 'js/visage.js',

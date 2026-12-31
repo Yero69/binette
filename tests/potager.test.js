@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { ESPECES, calerSurGel, espece } from '../js/especes.js';
-import { chercher, duree, MODELES, avancement, avis, cases, cle, conflit, croissance, dateValide, duMois, groupes, lireSauvegarde, potagerVide, redessiner, stade, surTerre, taches, tracer, versIso, versNumero } from '../js/potager.js';
+import { chercher, duree, MODELES, avancement, avis, cases, cle, conflit, croissance, dateValide, duMois, groupes, ajuster, jardin, nouveauJardin, xy, lireSauvegarde, potagerVide, redessiner, stade, surTerre, taches, tracer, versIso, versNumero } from '../js/potager.js';
 import { alertes, arrosage, feuVert, gelees, resume } from '../js/meteo.js';
 import { dessiner } from '../js/scene.js';
 import { legume } from '../js/legumes.js';
 
 const auj = versNumero('2027-06-15');
-const plant = (o) => ({ id: 'a', espece: 'laitue', variete: '', x: 2, y: 1, w: 6, h: 1, mode: 'semis', date: '2027-05-01', fait: true, duree: null, recolteLe: null, ...o });
+const plant = (o) => ({ id: 'a', jardin: 'j1', espece: 'laitue', variete: '', x: 2, y: 1, w: 6, h: 1, mode: 'semis', date: '2027-05-01', fait: true, duree: null, recolteLe: null, ...o });
 const avec = (...l) => ({ ...potagerVide(), plantations: l });
 
 test('dates : aller-retour, et dates impossibles refusées', () => {
@@ -38,12 +38,12 @@ test('un tracé de rang reste droit, une zone est un rectangle', () => {
 test('le modèle en U a un creux où l’on ne peut pas planter', () => {
   const g = potagerVide();
   assert.ok(MODELES.u[1].includes(cle(2, 6)) && !MODELES.u[1].includes(cle(7, 7)));
-  assert.equal(surTerre(g.plan, { x: 2, y: 7, w: 12, h: 1 }), false);
-  assert.equal(surTerre(g.plan, { x: 2, y: 11, w: 12, h: 1 }), true);
-  assert.equal(surTerre(g.plan, { x: 14, y: 2, w: 4, h: 1 }), false);
+  assert.equal(surTerre(jardin(g), { x: 2, y: 7, w: 12, h: 1 }), false);
+  assert.equal(surTerre(jardin(g), { x: 2, y: 11, w: 12, h: 1 }), true);
+  assert.equal(surTerre(jardin(g), { x: 14, y: 2, w: 4, h: 1 }), false);
 });
 test('redessiner protège les cultures en place, pas les anciennes', () => {
-  const sans = potagerVide().plan.terre.filter((c) => !cases(plant()).includes(c));
+  const sans = potagerVide().jardins[0].terre.filter((c) => !cases(plant()).includes(c));
   assert.equal(redessiner(avec(plant()), sans), null);
   assert.ok(redessiner(avec(plant({ recolteLe: '2027-06-10' })), sans));
 });
@@ -79,7 +79,7 @@ test('sauvegarde : relecture fidèle, ancienne version reprise, fichier étrange
   assert.throws(() => lireSauvegarde(null));
   const v1 = lireSauvegarde({ version: 1, plantations: [{ id: 'q', espece: 'radis', lit: 'l4', rang: 2, mode: 'semis', date: '2027-05-01', fait: true }] });
   assert.equal(v1.ignorees, 0);
-  assert.ok(surTerre(v1.potager.plan, v1.potager.plantations[0]));
+  assert.ok(surTerre(jardin(v1.potager), v1.potager.plantations[0]));
   assert.equal(lireSauvegarde({ ...g, plantations: [plant({ id: '"><img>' }), plant({ x: 15 }), null] }).ignorees, 3);
 });
 
@@ -118,7 +118,7 @@ test('gelées : dates médianes, ou rien si le gel est rare', () => {
 test('la vue se dessine pour tous les plans, même vide, et toutes les espèces', () => {
   for (const [, terre] of Object.values(MODELES))
     for (const t of [0.5, 4, 7, 10]) {
-      const d = dessiner(t, terre.map((c) => [c % 16, Math.floor(c / 16)]), terre.length ? ESPECES.map((e, i) => ({ dessin: e.port, nombre: e.nombre, x: 2, y: 3 + (i % 3), w: 4, h: 1, g: 1 })) : []);
+      const d = dessiner(t, terre.map(xy), terre.length ? ESPECES.map((e, i) => ({ dessin: e.port, nombre: e.nombre, x: 2, y: 3 + (i % 3), w: 4, h: 1, g: 1 })) : []);
       assert.ok(d.length > 10 && d.every((s) => !/NaN|Infinity|undefined/.test(s.d + (s.tr ?? ''))));
     }
 });
@@ -158,4 +158,33 @@ test('les voisins testés sont signalés avec leur preuve', () => {
   const p = { ...potagerVide(), plantations: [plant({ id: 'a', espece: 'tomate', x: 2, y: 1, w: 3, h: 1, duree: 90, date: '2027-06-10' })] };
   const l = avis(p, plant({ id: 'b', espece: 'potato', x: 2, y: 2, w: 3, h: 1, duree: 90, date: '2027-06-10' }), auj);
   assert.ok(l.some((a) => !a.bon && a.texte.includes('guide universitaire')), JSON.stringify(l));
+});
+test('ancienne sauvegarde à un seul potager : tout est repris à la même place', () => {
+  const { jardin: _, ...ancienne } = plant({ x: 2, y: 11, w: 12, h: 1 });
+  const { potager: g, ignorees } = lireSauvegarde({ version: 2, plan: { pas: 100, terre: MODELES.u[1].map((c) => xy(c)[1] * 16 + xy(c)[0]) }, plantations: [ancienne], especes: [], graines: [], arbres: [] });
+  assert.equal(ignorees, 0);
+  assert.deepEqual(jardin(g), { id: 'j1', nom: 'Mon potager', pas: 100, cols: 16, lignes: 14, terre: MODELES.u[1] });
+  assert.deepEqual(g.plantations, [{ ...ancienne, jardin: 'j1' }]);
+  assert.ok(surTerre(jardin(g), g.plantations[0]));
+});
+test('deux potagers ne se gênent pas', () => {
+  const g = { ...avec(plant()), jardins: [...potagerVide().jardins, nouveauJardin('j2', 'Chez mamie', 'vide', 32, 28)] };
+  assert.equal(conflit(g, plant({ id: 'b', jardin: 'j2' }), auj), undefined);
+  assert.ok(conflit(g, plant({ id: 'b' }), auj));
+  assert.ok(redessiner({ ...g, actif: 'j2' }, []));
+  assert.deepEqual(lireSauvegarde(JSON.parse(JSON.stringify(g))), { potager: g, ignorees: 0 });
+  assert.equal(lireSauvegarde({ ...g, plantations: [plant({ jardin: 'inconnu' })] }).ignorees, 1);
+});
+test('agrandir décale tout ensemble, réduire ne perd rien', () => {
+  const g = avec(plant(), plant({ id: 'z', jardin: 'j2' }));
+  const plus = ajuster(g, 'gauche', 2);
+  assert.equal(jardin(plus).cols, 18);
+  assert.deepEqual(plus.plantations.map((p) => p.x), [4, 2]);
+  assert.ok(surTerre(jardin(plus), plus.plantations[0]));
+  assert.deepEqual(ajuster(plus, 'gauche', -2), g);
+  assert.equal(ajuster(ajuster(g, 'gauche', -2), 'gauche', -2), 'occupe');
+  assert.deepEqual(ajuster(ajuster(g, 'haut', 2), 'haut', -2), g);
+  let t = g;
+  while (typeof t !== 'string') { assert.ok(jardin(t).lignes <= 48); t = ajuster(t, 'bas', 2); }
+  assert.equal(t, 'taille');
 });
