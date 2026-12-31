@@ -263,3 +263,19 @@ test('variété d’un arbre : ses mois, sauf ceux corrigés à la main', async 
   assert.deepEqual(moisArbre({ espece: 'raspberry', variete: 'Malling Promise', mois: {} }, 'taille'), [8]);
   assert.deepEqual(moisArbre({ espece: 'chataignier', variete: 'Marsol', mois: {} }, 'recolte'), [9, 10]);
 });
+test('chargement : une mémoire pleine ne vide pas le potager, et les lignes écartées sont copiées', async () => {
+  const { charger } = await import('../js/stockage.js');
+  const { potagerVide } = await import('../js/potager.js');
+  const g = potagerVide();
+  const p = { id: 'p1', jardin: g.actif, espece: 'tomate', variete: '', x: 1, y: 1, w: 1, h: 1, mode: 'plant', date: '2026-05-10', fait: true, duree: null, recolteLe: null };
+  const boite = new Map();
+  let pleine = true;
+  globalThis.localStorage = { getItem: (k) => boite.get(k) ?? null, setItem: (k, v) => { if (pleine) throw new Error('QuotaExceededError'); boite.set(k, v); } };
+  boite.set('binette.potager', JSON.stringify({ ...g, version: 3, plantations: [p] }));
+  assert.equal(charger().plantations.length, 1);
+  pleine = false;
+  boite.set('binette.potager', JSON.stringify({ ...g, plantations: [p, { ...p, id: 'p2', date: 'x' }] }));
+  assert.equal(charger().plantations.length, 1);
+  assert.ok(boite.has('binette.potager.avant-tri'));
+  delete globalThis.localStorage;
+});

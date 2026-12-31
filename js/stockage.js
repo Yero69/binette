@@ -24,12 +24,21 @@ export function charger() {
   if (!texte) return potagerVide();
   try {
     const brut = JSON.parse(texte);
-    const { potager } = lireSauvegarde(brut);
-    if (brut.version !== potager.version) localStorage.setItem(`${CLE}.v${brut.version}`, texte); // copie de l'ancien format, par prudence
+    const { potager, ignorees } = lireSauvegarde(brut);
+    if (brut.version !== potager.version) copier(`.v${brut.version}`, texte); // copie de l'ancien format, par prudence
+    if (ignorees) copier('.avant-tri', texte); // des lignes illisibles vont être écartées
     return potager;
   } catch {
-    localStorage.setItem(CLE + '.illisible', texte); // ne rien perdre en repartant de zéro
+    copier('.illisible', texte); // ne rien perdre en repartant de zéro
     return potagerVide();
+  }
+}
+/** Copie de secours. Une mémoire pleine ne doit pas empêcher d'ouvrir le potager. */
+function copier(suffixe, texte) {
+  try {
+    localStorage.setItem(CLE + suffixe, texte);
+  } catch {
+    // les données d'origine restent en place jusqu'au prochain enregistrement
   }
 }
 

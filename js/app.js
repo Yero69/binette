@@ -277,7 +277,7 @@ function outils() {
   if (plan.mode === 'planter')
     return `<div class="ligne"><h2>Que veux-tu planter ?</h2><button class="btn clair" data-act="catalogue">Tout voir</button></div>${ruban('outil', plan.espece)}
       ${choix('forme', [['rang', 'Rang'], ['zone', 'Zone'], ['plant', 'Un plant']], plan.forme)}
-      <p class="petit">${plan.forme === 'plant' ? 'Touche une case' : 'Trace avec le doigt'} sur la terre. Pour ouvrir une culture, touche-la.${plan.date ? ` <strong>Date prévue : ${enClair(plan.date)}.</strong>` : ''}</p>`;
+      <p class="petit">${plan.forme === 'plant' ? 'Touche une case' : 'Trace avec le doigt'} sur la terre. Pour ouvrir une culture, touche‑la.${plan.date ? ` <strong>Date prévue : ${enClair(plan.date)}.</strong>` : ''}</p>`;
   return `${choix('mode', [['dessiner', 'Ajouter de la terre'], ['effacer', 'Enlever']], plan.mode)}
     <p class="petit">Glisse le doigt pour ${plan.mode === 'dessiner' ? 'ajouter' : 'enlever'} un rectangle. Pour un U, enlève le milieu d'un grand rectangle.</p>
     <div class="deux"><label>Partir d'un modèle<select id="modele"><option value="">Choisir…</option>${options(Object.entries(MODELES).map(([k, v]) => [k, v[0]]), '')}</select></label>
@@ -605,6 +605,7 @@ const ONGLETS = [
 
 function afficher() {
   $('#page').innerHTML = PAGES[onglet]();
+  typographie($('#page'));
   $('#nav').innerHTML = ONGLETS.map((o) => (o
     ? `<button data-act="onglet" data-id="${o[0]}"${o[0] === onglet ? ' aria-current="page"' : ''}>${icone(o[2])}${o[1]}</button>`
     : `<button class="plus" data-act="plus" aria-label="Ajouter">${icone('M12 5v14M5 12h14')}</button>`)).join('');
@@ -622,8 +623,19 @@ function aller(o) {
 // --- Feuilles : fiches et formulaires
 
 const feuille = $('#feuille');
+/** Espaces insécables : un « : » ou un guillemet ne se retrouve jamais seul en début ou en fin de ligne. */
+function typographie(racine) {
+  const w = document.createTreeWalker(racine, NodeFilter.SHOW_TEXT);
+  while (w.nextNode()) {
+    const n = w.currentNode;
+    if (n.parentNode.nodeName === 'TEXTAREA') continue;
+    const t = n.data.replace(/ (?=[:;?!»])/g, '\u00a0').replace(/« /g, '«\u00a0').replace(/(\d) (?=(m|cm|kg|jours?|mois|ans?)\b)/g, '$1\u00a0');
+    if (t !== n.data) n.data = t;
+  }
+}
 function ouvrir(titre, contenu) {
   feuille.innerHTML = `<div class="ligne"><h2 id="feuille-titre">${titre}</h2><button class="fermer" data-act="fermer" aria-label="Fermer">×</button></div>${contenu}`;
+  typographie(feuille);
   if (!feuille.open) feuille.showModal();
   feuille.scrollTop = 0;
 }
@@ -979,6 +991,13 @@ document.addEventListener('visibilitychange', () => {
   majMeteo();
 });
 sombre.addEventListener('change', majTemps);
+// Binette ouverte dans deux fenêtres : reprendre ce que l'autre vient d'enregistrer, au lieu de l'écraser.
+addEventListener('storage', (e) => {
+  if (e.key !== 'binette.potager' || !e.newValue) return;
+  potager = charger();
+  definirPerso(potager.especes);
+  if (!feuille.open && !$('#tuto')) afficher();
+});
 
 afficher();
 majMeteo();
