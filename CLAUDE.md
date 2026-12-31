@@ -13,6 +13,6 @@ App web de suivi de potager, en français, pour iPhone d'abord. Sans dépendance
 - Il peut y avoir plusieurs potagers (`jardins`, celui affiché est `actif`). Chacun est une grille de 8 à 48 cases de côté, une case étant notée `y * 100 + x` ; une culture est un rectangle de cases posé sur la terre de son `jardin`. Des gens ont déjà des données : tout changement de format passe par une nouvelle `version` reprise sans perte dans `lireSauvegarde`, avec un test.
 - Le plan s'ouvre verrouillé (`plan.mode` = `lire`) : rien ne s'y trace avant « Modifier », et quitter l'onglet le reverrouille.
 - `js/potager.js` calcule, `js/meteo.js` interroge Open-Meteo, `js/plan.js` gère la grille, `js/scene.js` la vue illustrée, `js/stockage.js` est le seul à toucher aux données, `js/app.js` affiche.
-- Tout nouveau fichier de l'app s'ajoute à la liste de `sw.js`, en changeant le numéro de `CACHE`.
+- Après toute modification de l'app, lancer `npm run version-app` : `sw.js` sert la copie du téléphone et ne se met à jour que si les empreintes de fichiers changent. Un test échoue en cas d'oubli.
 - Idées remises à plus tard : `IDEES.md`.
 - Dépôt public : aucune donnée personnelle ni clé.

@@ -73,6 +73,8 @@ function sauver(suivant, texte) {
 const mettre = (l, x) => ({ ...potager, [l]: potager[l].some((y) => y.id === x.id) ? potager[l].map((y) => (y.id === x.id ? x : y)) : [...potager[l], x] });
 const oter = (l, id) => ({ ...potager, [l]: potager[l].filter((x) => x.id !== id) });
 
+/** Quelqu'un écrit-il ? On ne redessine pas la page sous ses doigts. */
+const saisie = () => document.activeElement?.matches('input:not([type=range]), textarea, select');
 async function majMeteo(force) {
   const l = potager.lieu;
   if (!l) return;
@@ -89,7 +91,7 @@ async function majMeteo(force) {
     meteo = suite;
     garderMeteo(meteo);
     calerSurGel(gel());
-    if (!feuille.open && document.activeElement?.tagName !== 'INPUT') afficher();
+    if (!feuille.open && !saisie()) afficher();
   } else if (force) dire('Météo indisponible pour le moment.');
 }
 
@@ -723,11 +725,13 @@ function indice() {
   for (const b of f.querySelectorAll('.jours button')) b.setAttribute('aria-pressed', b.dataset.date === p.date);
   $('#valider').textContent = f.dataset.id ? 'Enregistrer' : p.fait ? "C'est en terre !" : 'Je le prévois';
   $('#indice').innerHTML = `<p class="petit">${r?.pret ? `Récolte vers le <strong>${enClair(versIso(r.pret), true)}</strong>, d'après ${p.duree ? 'ta durée' : dateSelonVariete(p, auj) ? 'les mois de ta variété' : 'mes repères'}.` : 'Je n’ai pas de durée fiable pour ce départ. Note celle de ton sachet ci-dessus pour obtenir une date de récolte.'}</p>${reperesVariete(infoVariete(p.espece, p.variete))}${feu ? `<p class="feu ${feu.ok ? 'oui' : 'non'}">${feu.texte}</p>` : ''}${ok ? listeAvis(avis(potager, p, auj)) : ''}`;
+  typographie($('#indice'));
 }
 function validerCulture(f) {
   const erreur = (t) => (f.querySelector('.erreur').textContent = t);
   const p = lireFormulaire(f);
   if (!dateValide(p.date)) return erreur('Choisis une date.');
+  if (Math.abs(versNumero(p.date) - auj) > 3660) return erreur("Vérifie l'année : cette date est à plus de dix ans.");
   if (f.duree.validity.badInput || (p.duree !== null && !(Number.isInteger(p.duree) && p.duree > 0 && p.duree <= 730))) { f.querySelector('.plis').open = true; return erreur('La durée doit être un nombre de jours entre 1 et 730.'); }
   const gene = conflit(potager, p, auj);
   if (gene) return erreur(`Place déjà prise par : ${nomDe(gene)}. Change la date, ou trace ailleurs.`);
@@ -987,8 +991,9 @@ document.addEventListener('change', async (ev) => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   const n = versNumero(aujourdhui());
-  if (n !== auj) { auj = vu = n; if (!feuille.open && !$('#tuto')) afficher(); }
+  if (n !== auj) { auj = vu = n; if (!feuille.open && !$('#tuto') && !saisie()) afficher(); }
   majMeteo();
+  navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => {}); // une app installée peut rester ouverte des jours
 });
 sombre.addEventListener('change', majTemps);
 // Binette ouverte dans deux fenêtres : reprendre ce que l'autre vient d'enregistrer, au lieu de l'écraser.
@@ -996,10 +1001,19 @@ addEventListener('storage', (e) => {
   if (e.key !== 'binette.potager' || !e.newValue) return;
   potager = charger();
   definirPerso(potager.especes);
-  if (!feuille.open && !$('#tuto')) afficher();
+  if (!feuille.open && !$('#tuto') && !saisie()) afficher();
 });
 
 afficher();
 majMeteo();
 if (!potager.reglages.tutoVu && (installe() || !installation())) visite();
-navigator.serviceWorker?.register('sw.js').catch(() => {});
+
+// Mise à jour : dès qu'une nouvelle version est prête, on recharge, sauf si quelque chose est en cours.
+const sw = navigator.serviceWorker;
+let suivi = Boolean(sw?.controller);
+sw?.addEventListener('controllerchange', () => {
+  const occupe = feuille.open || $('#tuto') || plan.mode !== 'lire' || plan.pose || idee.titre || idee.texte || saisie();
+  if (suivi && !occupe) location.reload();
+  suivi = true;
+});
+sw?.register('sw.js').catch(() => {});

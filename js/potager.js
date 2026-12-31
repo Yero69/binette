@@ -229,7 +229,7 @@ export function taches(potager, auj) {
   l.sort((a, b) => a.ordre - b.ordre);
   const [annee, mois] = versIso(auj).split('-').map(Number);
   for (const a of potager.arbres) {
-    for (const soin of ['taille', 'recolte']) if (aFaire(a, soin, annee, mois) && !faitEn(a, soin, annee)) l.push({ id: a.id, type: soin, ordre: auj });
+    for (const soin of ['taille', 'recolte']) if (aFaire(a, soin, annee, mois) && !faitEn(a, soin, annee, mois)) l.push({ id: a.id, type: soin, ordre: auj });
     const pas = rythmeEau(a, annee, mois);
     const eau = a.suivi.filter((x) => x.type === 'eau').map((x) => x.date).sort().at(-1);
     if (pas && (!eau || versNumero(eau) + pas <= auj)) l.push({ id: a.id, type: 'eau', ordre: auj, pas });
@@ -296,7 +296,19 @@ export function moisArbre(a, soin) {
   const v = varieteArbre(a);
   return a.mois[soin] ?? { recolte: v?.r, floraison: v?.f, taille: TYPES[v?.type]?.taille }[soin] ?? refArbre(a)[soin];
 }
-const faitEn = (a, soin, annee) => a.suivi.some((x) => x.type === soin && x.date.startsWith(String(annee)));
+/**
+ * Le soin a-t-il été noté pour la période en cours ? Un figuier récolté en juin se récolte encore en septembre,
+ * et une taille de décembre compte pour janvier. Un soin fait un mois en avance compte aussi.
+ */
+export function faitEn(a, soin, annee, mois) {
+  const l = moisArbre(a, soin);
+  let n = annee * 12 + mois - 1;
+  for (let i = 0; i < 11 && l.includes(((n - 1) % 12) + 1); i++) n--;
+  n--;
+  const debut = `${Math.floor(n / 12)}-${String((n % 12) + 1).padStart(2, '0')}`;
+  // les soins repris des premières versions n'ont que l'année
+  return a.suivi.some((x) => x.type === soin && (x.date.length === 4 ? x.date === String(annee) : x.date.slice(0, 7) >= debut && x.date.slice(0, 7) <= `${annee}-${String(mois).padStart(2, '0')}`));
+}
 /** Mois écoulés depuis la plantation, sinon depuis la naissance estimée, sinon null. */
 export function recul(a, annee, mois) {
   if (a.plante) { const [y, m = 1] = a.plante.split('-').map(Number); return (annee - y) * 12 + mois - m; }
@@ -342,7 +354,7 @@ export function etapeArbre(a, annee, mois) {
 export function prochainSoin(a, annee, mois) {
   for (let dans = 0; dans < 12; dans++) {
     const m = ((mois - 1 + dans) % 12) + 1, y = annee + Math.floor((mois - 1 + dans) / 12);
-    for (const type of ['recolte', 'taille', 'floraison']) if (aFaire(a, type, y, m) && !faitEn(a, type, y)) return { type, mois: m, dans };
+    for (const type of ['recolte', 'taille', 'floraison']) if (aFaire(a, type, y, m) && !faitEn(a, type, y, m)) return { type, mois: m, dans };
   }
   return null;
 }

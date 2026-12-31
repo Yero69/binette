@@ -1,13 +1,49 @@
-// Réseau d'abord, pour recevoir les mises à jour ; copie locale si le téléphone est hors ligne.
-const CACHE = 'binette-8';
-const FICHIERS = [
-  './', 'style.css', 'manifest.webmanifest', 'icons/icone.svg', 'icons/icone-180.png', 'icons/icone-192.png',
-  'js/app.js', 'js/arbres.js', 'js/base.js', 'js/especes.js', 'js/legumes-base.js', 'js/legumes.js', 'js/mascotte.js', 'js/meteo.js', 'js/plan.js', 'js/potager.js', 'js/saison.js', 'js/scene.js', 'js/stockage.js', 'js/tuto.js', 'js/varietes.js', 'js/visage.js',
-  'fonts/fredoka-latin-600-normal.woff2', 'fonts/nunito-latin-500-normal.woff2',
-  'fonts/nunito-latin-700-normal.woff2', 'fonts/nunito-latin-800-normal.woff2',
-];
+// L'app s'ouvre toujours depuis la copie du téléphone, même sans réseau ou avec un réseau très faible.
+// Une nouvelle version est préparée en arrière-plan : elle n'est gardée que si chaque fichier est complet et du bon numéro.
+// Liste écrite par « npm run version-app », à lancer après toute modification de l'app.
+const FICHIERS = {
+  './': '1c920c49da01',
+  'style.css': '0d9b0b238b78',
+  'manifest.webmanifest': 'd1aa90d6e2ec',
+  'icons/icone.svg': '2cd92ce7169a',
+  'icons/icone-180.png': '1a72143ac017',
+  'icons/icone-192.png': 'ac572253d9d1',
+  'js/app.js': 'db203e36fed3',
+  'js/arbres.js': '8020640fd5cf',
+  'js/base.js': '916c15024f0e',
+  'js/especes.js': '530fce26af0a',
+  'js/legumes-base.js': 'fb2a2a87be53',
+  'js/legumes.js': 'e73644d9de47',
+  'js/mascotte.js': 'fa6595da1e2a',
+  'js/meteo.js': 'e85289cb3b67',
+  'js/plan.js': 'ab3ca6bc7c77',
+  'js/potager.js': '7f60d1d07047',
+  'js/saison.js': '4def103fbf3f',
+  'js/scene.js': '708b7bb56952',
+  'js/stockage.js': 'e56c4228136f',
+  'js/tuto.js': '27ea2a700663',
+  'js/varietes.js': '07e5b1202f9a',
+  'js/visage.js': 'b30cf2966d15',
+  'fonts/fredoka-latin-600-normal.woff2': 'd2e6ffd4b134',
+  'fonts/nunito-latin-500-normal.woff2': '8a5fd7f38f2a',
+  'fonts/nunito-latin-700-normal.woff2': 'af0df1cba979',
+  'fonts/nunito-latin-800-normal.woff2': '3393d4ba18b9',
+};
+const CACHE = 'binette-507779be514e';
+
+const empreinte = async (r) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await r.arrayBuffer()))].slice(0, 6).map((n) => n.toString(16).padStart(2, '0')).join('');
+
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FICHIERS)).then(() => self.skipWaiting()));
+  e.waitUntil((async () => {
+    const reponses = await Promise.all(Object.entries(FICHIERS).map(async ([nom, attendue]) => {
+      const r = await fetch(nom, { cache: 'reload' });
+      if (!r.ok || (await empreinte(r.clone())) !== attendue) throw new Error(`Version incomplète : ${nom}`);
+      return [nom, r];
+    }));
+    const c = await caches.open(CACHE);
+    await Promise.all(reponses.map(([nom, r]) => c.put(nom, r)));
+    await self.skipWaiting();
+  })());
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(
@@ -18,15 +54,9 @@ self.addEventListener('activate', (e) => {
 });
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(
-    fetch(e.request.url, { cache: 'no-cache' })
-      .then((r) => {
-        if (r.ok) {
-          const copie = r.clone();
-          e.waitUntil(caches.open(CACHE).then((c) => c.put(e.request.url, copie)));
-        }
-        return r;
-      })
-      .catch(async () => (await caches.match(e.request.url, { ignoreSearch: true })) ?? (e.request.mode === 'navigate' ? caches.match('./') : Response.error())),
-  );
+  e.respondWith((async () => {
+    const c = await caches.open(CACHE);
+    const garde = await c.match(e.request.mode === 'navigate' ? './' : e.request.url, { ignoreSearch: true });
+    return garde ?? fetch(e.request);
+  })());
 });

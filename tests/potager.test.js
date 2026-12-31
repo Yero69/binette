@@ -279,3 +279,21 @@ test('chargement : une mémoire pleine ne vide pas le potager, et les lignes éc
   assert.ok(boite.has('binette.potager.avant-tri'));
   delete globalThis.localStorage;
 });
+
+test('sw.js correspond aux fichiers de l’app (sinon : npm run version-app)', async () => {
+  const { contenu } = await import('../outils/version.mjs');
+  const { readFileSync } = await import('node:fs');
+  assert.equal(readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), contenu());
+});
+test('verger : deux récoltes par an, taille à cheval sur deux années', async () => {
+  const { faitEn, taches, versNumero: num, potagerVide } = await import('../js/potager.js');
+  const figuier = { id: 'f', espece: 'figuier', nom: '', variete: 'Dauphine', plante: '2010', ne: null, lieu: '', mois: {}, suivi: [{ type: 'recolte', date: '2026-07-05', note: '' }] };
+  assert.ok(faitEn(figuier, 'recolte', 2026, 7));
+  assert.ok(!faitEn(figuier, 'recolte', 2026, 9));
+  assert.ok(taches({ ...potagerVide(), arbres: [figuier] }, num('2026-09-10')).some((t) => t.type === 'recolte'));
+  const p = { ...figuier, espece: 'pommier', variete: '', mois: { taille: [1, 2, 12] }, suivi: [{ type: 'taille', date: '2026-12-10', note: '' }] };
+  assert.ok(faitEn(p, 'taille', 2027, 1));
+  assert.ok(!faitEn(p, 'taille', 2027, 12));
+  assert.ok(faitEn({ ...p, mois: {}, suivi: [{ type: 'taille', date: '2026', note: '' }] }, 'taille', 2026, 3));
+  assert.ok(faitEn({ ...p, mois: {}, suivi: [{ type: 'taille', date: '2027-01-20', note: '' }] }, 'taille', 2027, 2));
+});
