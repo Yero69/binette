@@ -1,0 +1,12 @@
+# Binette
+
+App web de suivi de potager, en français, pour iPhone d'abord. Sans dépendance ni compilation : le dépôt est servi tel quel par GitHub Pages.
+
+- `npm test` : calculs. `npm start` : app sur http://localhost:8080.
+- L'auteur ne code pas : expliquer simplement, étape par étape.
+- Le DevBlog fait foi. Avant chaque étape, présenter ses points « Proposé, à valider » et attendre l'accord.
+- Ne jamais inventer une donnée de culture : `null` s'affiche « Non renseigné ». Deux sources par espèce.
+- Les modifications se font dans le plan 2D, jamais dans la vue en perspective.
+- `js/potager.js` calcule, `js/stockage.js` est le seul à toucher aux données, `js/app.js` affiche.
+- Tout nouveau fichier de l'app s'ajoute à la liste de `sw.js`, en changeant le numéro de `CACHE`.
+- Dépôt public : aucune donnée personnelle ni clé.

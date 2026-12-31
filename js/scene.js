@@ -1,0 +1,317 @@
+// Potager en perspective, dessiné en SVG d'après la maquette. Lecture seule : tout se modifie dans le plan 2D.
+import { mix, saisonDe } from './saison.js';
+const A = 17.4,
+  B = 9.4,
+  C = 19;
+const P = (x, y, z) => [195 + (x - y - 1.5) * A, 146 + (x + y) * B - (z || 0) * C];
+const pt = (p) => p[0].toFixed(1) + ' ' + p[1].toFixed(1);
+const poly = (...ps) => 'M' + ps.map(pt).join('L') + 'Z';
+const SOL = [
+  [0, '#e9f0f1'],
+  [1.6, '#dfe8e4'],
+  [2.5, '#a4c57e'],
+  [4, '#86cb58'],
+  [7, '#7fbf45'],
+  [9, '#a9b64c'],
+  [10.8, '#bfa85a'],
+  [11.7, '#b9b98c'],
+  [12, '#e9f0f1'],
+];
+export function dansLAir(t) {
+  const z = saisonDe(t),
+    o = [];
+  const R = (i, k) => {
+    const v = Math.sin(i * 91.7 + k * 47.3) * 43758.5;
+    return v - Math.floor(v);
+  };
+  if (z === 'hiver')
+    for (let i = 0; i < 38; i++) {
+      const r = 1.4 + R(i, 1) * 2.2;
+      o.push({
+        d: `M${(R(i, 2) * 390 - r).toFixed(1)} ${(80 + R(i, 3) * 285).toFixed(1)}a${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(2 * r).toFixed(1)} 0a${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(-2 * r).toFixed(1)} 0Z`,
+        f: '#ffffff',
+      });
+    }
+  if (z === 'automne')
+    for (let i = 0; i < 15; i++) {
+      const x = R(i, 2) * 370 + 10,
+        y = 86 + R(i, 3) * 250,
+        a = R(i, 4) * 6.28,
+        n = 9 + R(i, 5) * 5,
+        c = Math.cos(a),
+        q = Math.sin(a);
+      const g = (u, v) => (x + u * c - v * q).toFixed(1) + ' ' + (y + u * q + v * c).toFixed(1);
+      o.push({
+        d: `M${g(0, 0)}Q${g(n * 0.5, -n * 0.5)} ${g(n, 0)}Q${g(n * 0.5, n * 0.5)} ${g(0, 0)}Z`,
+        f: ['#f6b04a', '#f28a45', '#c9431f'][i % 3],
+      });
+    }
+  return o;
+}
+const teinte = (T, t) => {
+  let i = 0;
+  while (i < T.length - 2 && t > T[i + 1][0]) i++;
+  return mix(T[i][1], T[i + 1][1], Math.min(1, (t - T[i][0]) / (T[i + 1][0] - T[i][0])));
+};
+export function dessiner(t, lits, plants) {
+  const o = [];
+  const f = (d, c) => o.push({ d, f: c, s: 'none', w: 0 });
+  const l = (d, c, w) => o.push({ d, f: 'none', s: c, w });
+  const rond = (x, y, r, c, ry) =>
+    f(
+      `M${(x - r).toFixed(1)} ${y.toFixed(1)}a${r} ${ry || r} 0 1 0 ${2 * r} 0a${r} ${ry || r} 0 1 0 ${-2 * r} 0Z`,
+      c,
+    );
+  const boite = (x, y, w, d, z, h, c1, c2, c3) => {
+    f(poly(P(x, y + d, z), P(x + w, y + d, z), P(x + w, y + d, z + h), P(x, y + d, z + h)), c2);
+    f(poly(P(x + w, y, z), P(x + w, y + d, z), P(x + w, y + d, z + h), P(x + w, y, z + h)), c3);
+    f(poly(P(x, y, z + h), P(x + w, y, z + h), P(x + w, y + d, z + h), P(x, y + d, z + h)), c1);
+  };
+  const feuille = (x, y, a, n, w, c) => {
+    const r = (a * Math.PI) / 180,
+      ux = Math.sin(r),
+      uy = -Math.cos(r),
+      X = x + ux * n,
+      Y = y + uy * n,
+      mx = x + ux * n * 0.55,
+      my = y + uy * n * 0.55;
+    f(
+      `M${x.toFixed(1)} ${y.toFixed(1)}Q${(mx - uy * w).toFixed(1)} ${(my + ux * w).toFixed(1)} ${X.toFixed(1)} ${Y.toFixed(1)}Q${(mx + uy * w).toFixed(1)} ${(my - ux * w).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}Z`,
+      c,
+    );
+  };
+  const herbe = teinte(SOL, t),
+    z = saisonDe(t),
+    neige = (z === 'hiver' && t < 1.8) || t >= 11.9,
+    terre = neige ? '#a58f80' : '#6b4026';
+  boite(0, 0, 11, 8, -1.1, 0.8, '#6b4026', '#6b4026', '#55301b');
+  boite(0, 0, 11, 8, -0.3, 0.3, herbe, mix(herbe, '#1f6b45', 0.25), mix(herbe, '#1f6b45', 0.42));
+  for (const [x, y] of [
+    [3.2, 3.95],
+    [4.6, 3.95],
+    [6, 3.95],
+    [7.4, 3.95],
+    [8.8, 3.95],
+    [2.75, 2.9],
+    [2.6, 1.7],
+  ]) {
+    const p = P(x, y, 0);
+    rond(p[0], p[1], 9, mix(herbe, '#ffffff', 0.45), 4.6);
+  }
+  if (z === 'printemps')
+    for (const [x, y] of [
+      [3.7, 3.6],
+      [5.3, 4.35],
+      [6.8, 3.6],
+      [8.1, 4.38],
+      [9.7, 3.62],
+      [10.7, 4.3],
+      [0.4, 4.2],
+      [1.9, 4.3],
+      [10.75, 6],
+      [7.25, 6.3],
+    ]) {
+      const p = P(x, y, 0);
+      for (const [a, b] of [
+        [-2.4, 0],
+        [2.4, 0],
+        [0, -2],
+        [0, 2],
+      ])
+        rond(p[0] + a, p[1] + b, 1.9, x > 5 ? '#ffffff' : '#ffd6e2');
+      rond(p[0], p[1], 1.5, '#ffcf4a');
+    }
+  if (z === 'automne')
+    for (const [x, y] of [
+      [3.8, 3.7],
+      [5.3, 4.3],
+      [6.9, 3.6],
+      [8.2, 4.3],
+      [9.8, 3.7],
+      [10.7, 4.4],
+      [0.4, 4.1],
+      [2, 4.3],
+      [10.7, 6.2],
+      [3.75, 6],
+      [7.2, 6.6],
+    ]) {
+      const p = P(x, y, 0);
+      feuille(p[0], p[1], x * 80, 9, 3.4, ['#f28a45', '#c9431f', '#f6b04a'][Math.round(x) % 3]);
+    }
+  // cabane
+  const cx = 0.5,
+    cy = 0.5,
+    cw = 1.9,
+    cd = 2,
+    H = 1.55,
+    F = 2.45;
+  f(poly(P(cx + cw, cy, 0), P(cx + cw, cy + cd, 0), P(cx + cw, cy + cd, H), P(cx + cw, cy, H)), '#a8652f');
+  f(
+    poly(
+      P(cx, cy + cd, 0),
+      P(cx + cw, cy + cd, 0),
+      P(cx + cw, cy + cd, H),
+      P(cx + cw / 2, cy + cd, F),
+      P(cx, cy + cd, H),
+    ),
+    '#e2a45c',
+  );
+  f(
+    poly(
+      P(cx + 0.6, cy + cd, 0),
+      P(cx + 1.35, cy + cd, 0),
+      P(cx + 1.35, cy + cd, 1.2),
+      P(cx + 0.6, cy + cd, 1.2),
+    ),
+    '#7a4523',
+  );
+  f(
+    poly(
+      P(cx + cw / 2, cy - 0.15, F + 0.1),
+      P(cx + cw / 2, cy + cd + 0.2, F + 0.1),
+      P(cx - 0.25, cy + cd + 0.2, H - 0.12),
+      P(cx - 0.25, cy - 0.15, H - 0.12),
+    ),
+    neige ? '#ffffff' : '#f28a45',
+  );
+  f(
+    poly(
+      P(cx + cw / 2, cy - 0.15, F + 0.1),
+      P(cx + cw / 2, cy + cd + 0.2, F + 0.1),
+      P(cx + cw + 0.25, cy + cd + 0.2, H - 0.12),
+      P(cx + cw + 0.25, cy - 0.15, H - 0.12),
+    ),
+    neige ? '#dfeaee' : '#d96f2c',
+  );
+  // planches
+  for (const { x, y, w, d } of lits) {
+    boite(x, y, w, d, 0, 0.3, '#e2a45c', '#c98a45', '#a8652f');
+    f(
+      poly(
+        P(x + 0.16, y + 0.16, 0.3),
+        P(x + w - 0.16, y + 0.16, 0.3),
+        P(x + w - 0.16, y + d - 0.16, 0.3),
+        P(x + 0.16, y + d - 0.16, 0.3),
+      ),
+      terre,
+    );
+    for (let j = 0; j < 3; j++) {
+      const v = y + 0.55 + j * 0.85;
+      l('M' + pt(P(x + 0.3, v, 0.3)) + 'L' + pt(P(x + w - 0.3, v, 0.3)), neige ? '#8a6f5f' : '#55301b', 4);
+    }
+  }
+  const V = {
+    laitue(x, y, g) {
+      const n = 4 + 8 * g;
+      for (const a of [-80, 80, -45, 45]) feuille(x, y, a, n, n * 0.55, '#8fd14f');
+      for (const a of [-20, 20]) feuille(x, y + 1, a, n * 0.8, n * 0.45, '#c4f08a');
+    },
+    carotte(x, y, g) {
+      const n = 5 + 15 * g;
+      if (g > 0.65) rond(x, y, 3.2, '#f57c2e', 2.2);
+      for (const a of [-42, 42, -18, 18, 0]) feuille(x, y - 1, a, n, 2.6, a % 4 ? '#3f9a46' : '#5fae3a');
+    },
+    oignon(x, y, g) {
+      const n = 5 + 17 * g;
+      if (g > 0.55) rond(x, y - 1, 4.2, '#e9b25a', 3.6);
+      for (const a of [-24, 24, -8, 10]) feuille(x, y - 3, a, n, 1.8, '#5fae7a');
+    },
+    poireau(x, y, g) {
+      const n = 5 + 16 * g;
+      l(`M${x} ${y}V${y - 3 - 5 * g}`, '#eef5df', 4);
+      for (const a of [-46, 46, -20, 20]) feuille(x, y - 3 - 4 * g, a, n * 0.85, 3, '#4f9a86');
+    },
+    courgette(x, y, g) {
+      const n = 6 + 15 * g;
+      for (const a of [-86, 86, -52, 52, -16, 20])
+        feuille(x, y - 2, a, n, n * 0.5, Math.abs(a) > 50 ? '#2f8a45' : '#5fae3a');
+      if (g > 0.6) {
+        rond(x + 4, y - 7, 3.6, '#ffcf4a');
+        l(`M${x - 8} ${y + 2}L${x + 1} ${y + 4}`, '#1f6b45', 5);
+      }
+    },
+    tomate(x, y, g) {
+      l(`M${x} ${y}V${y - 38}`, '#c98a45', 2.6);
+      const n = 1 + Math.round(g * 4);
+      for (let k = 0; k < n; k++) {
+        const h = y - 4 - k * 7.5;
+        feuille(x, h, -64, 7 + 5 * g, 5, '#3f9a46');
+        feuille(x, h - 2, 62, 7 + 5 * g, 5, '#5fae3a');
+        if (g > 0.75) rond(x + (k % 2 ? 4.5 : -4.5), h + 1, 3.2, k % 3 ? '#e8432e' : '#f28a45');
+      }
+    },
+  };
+  V.soleil = (x, y) => {
+    l(`M${x} ${y}V${y - 40}`, '#3f9a46', 3);
+    feuille(x, y - 12, -60, 13, 6, '#5fae3a');
+    feuille(x, y - 18, 60, 13, 6, '#3f9a46');
+    for (let a = 0; a < 360; a += 40) feuille(x, y - 42, a, 10.5, 4.4, '#f2a81d');
+    rond(x, y - 42, 5, '#6b4026');
+  };
+  V.radis = (x, y, g) => {
+    const n = 4 + 7 * g;
+    if (g > 0.6) rond(x, y, 3.2, '#e2466b', 2.6);
+    for (const a of [-55, 55, -15, 18]) feuille(x, y - 1, a, n, n * 0.4, '#5fae3a');
+  };
+  V.epinard = (x, y, g) => {
+    const n = 4 + 9 * g;
+    for (const a of [-75, 75, -38, 38, 0])
+      feuille(x, y, a, n, n * 0.42, Math.abs(a) > 50 ? '#1f7a3f' : '#2f9a4d');
+  };
+  V.betterave = (x, y, g) => {
+    const n = 5 + 11 * g;
+    if (g > 0.6) rond(x, y, 4, '#8e2350', 3);
+    for (const a of [-50, 50, -18, 18]) {
+      feuille(x, y - 1, a, n, n * 0.32, '#3f9a46');
+      const r = (a * Math.PI) / 180;
+      l(
+        `M${x} ${y - 1}L${(x + Math.sin(r) * n * 0.7).toFixed(1)} ${(y - 1 - Math.cos(r) * n * 0.7).toFixed(1)}`,
+        '#b0305f',
+        1.2,
+      );
+    }
+  };
+  V.haricot = (x, y, g) => {
+    const n = 5 + 7 * g;
+    l(`M${x} ${y}V${(y - 4 - 9 * g).toFixed(1)}`, '#3f9a46', 2);
+    for (const [h, a] of [
+      [2, -65],
+      [2, 65],
+      [8, -45],
+      [8, 45],
+      [9, 0],
+    ])
+      feuille(x, y - 2 - h * g, a, n, n * 0.5, a > 0 ? '#5fae3a' : '#3f9a46');
+    if (g > 0.75) for (const u of [-5, 4]) l(`M${x + u} ${y - 8}q1.500 4 0 8`, '#c4f08a', 2.4);
+  };
+  const pl = [];
+  // Un rang occupe une ligne de la planche ; g va de 0 (semis) à 1 (prêt à récolter).
+  for (const { dessin, nombre, lit, rang, g } of plants) {
+    if (!V[dessin]) continue;
+    const { x, y, w } = lit;
+    for (let i = 0; i < nombre; i++) {
+      const X = x + 0.5 + (i * (w - 1)) / (nombre - 1),
+        Y = y + 0.55 + rang * 0.85;
+      pl.push([X + Y, dessin, X, Y, Math.max(0.03, g * (0.9 + (0.1 * ((i * 7 + rang * 3) % 3)) / 2))]);
+    }
+  }
+  pl.push([4.6, 'tonneau', 1.2, 3.4, 0]);
+  if (z === 'ete')
+    for (const [x, y] of [
+      [6.9, 0.7],
+      [6.9, 1.7],
+      [6.9, 2.7],
+    ])
+      pl.push([x + y, 'soleil', x, y, 1]);
+  pl.sort((a, b) => a[0] - b[0]);
+  for (const [, k, X, Y, g] of pl) {
+    const p = P(X, Y, k === 'tonneau' || k === 'soleil' ? 0 : 0.32);
+    if (k === 'tonneau') {
+      f(`M${p[0] - 11} ${p[1] - 22}V${p[1]}a11 5.500 0 0 0 22 0V${p[1] - 22}Z`, '#7a4523');
+      rond(p[0], p[1] - 22, 11, '#a8652f', 5.5);
+      rond(p[0], p[1] - 22, 8.5, neige ? '#ffffff' : '#7cc4dd', 4);
+      l(`M${p[0] - 11} ${p[1] - 9}a11 5.500 0 0 0 22 0`, '#a9babf', 2.4);
+    } else V[k](p[0], p[1], g);
+  }
+  return o;
+}
