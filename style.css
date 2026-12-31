@@ -118,7 +118,7 @@ label input, label select { display: block; width: 100%; min-width: 0; height: 4
 .choix button { flex: 1; min-height: 44px; padding: 4px 8px; border-radius: 20px; background: none; font-weight: 800; font-size: 14px; }
 .choix button[aria-pressed='true'] { background: var(--fort); color: #fff; }
 .filtre { align-self: start; } .filtre[aria-pressed='true'] { background: var(--semer); color: #1d3227; }
-.grille { border-radius: 14px; overflow: auto; max-height: 72vh; border: 2px solid var(--bord); overscroll-behavior: contain; } .grille.main { border-color: var(--semer); overscroll-behavior: auto; } .grille.main #grille { touch-action: auto; cursor: grab; }
+.grille { border-radius: 14px; overflow: auto; max-height: 72vh; border: 2px solid var(--bord); overscroll-behavior: contain; } .grille.main { border-color: var(--semer); } .grille.libre { overscroll-behavior: auto; } .grille.libre #grille { touch-action: pan-x pan-y; cursor: grab; }
 #grille { display: block; width: 100%; max-width: none; height: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: crosshair; }
 #grille text { font: 800 11px Nunito, sans-serif; fill: #1d3227; }
 .deux { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -217,6 +217,8 @@ textarea { width: 100%; padding: 12px 14px; border: 1px solid var(--champ); bord
 .barre + .petit { margin-top: 10px; }
 @media (max-width: 360px) { nav button { font-size: 10px; } }
 a.btn { display: grid; place-items: center; text-decoration: none; }
+/* Verrou du plan */
+.en-cours { position: sticky; top: calc(8px + env(safe-area-inset-top)); z-index: 2; border-color: var(--semer); }
 /* Plusieurs potagers, zoom et taille de l'espace */
 .puces .ajout { border: 2px dashed var(--champ); background: none; } .jardins { margin-bottom: 12px; }
 .barre-plan { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: -4px; }

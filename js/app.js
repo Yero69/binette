@@ -26,7 +26,8 @@ let auj = versNumero(aujourdhui());
 let vu = auj; // jour affiché par la scène
 let lieux = []; // villes trouvées
 // Outils du plan. pose : culture à déplacer ou à dupliquer ; date : semis suivant à prévoir.
-const plan = { mode: 'planter', forme: 'rang', espece: 'laitue', variete: '', pose: null, date: null, avant: null, photos: {}, vues: {}, main: false };
+// mode : lire (verrouillé), planter, dessiner ou effacer
+const plan = { mode: 'lire', forme: 'rang', espece: 'laitue', variete: '', pose: null, date: null, avant: null, photos: {}, vues: {}, main: false };
 const filtre = { vue: 'miennes', texte: '', mois: false, cat: '' };
 const idee = { type: 'Idée', titre: '', texte: '' }; // gardée tant que l'app est ouverte
 let choisir = null; // que faire de la plante choisie dans la grande liste
@@ -267,6 +268,8 @@ const jauge = (a) => `<span class="jauge${a.part >= 1 ? ' prete' : ''}"><i style
 
 function outils() {
   if (plan.pose) return `<div class="carte ligne"><strong>Touche la nouvelle place : ${esc(nomDe(plan.pose.p))}</strong><button class="btn clair" data-act="annuler-pose">Annuler</button></div>`;
+  if (plan.mode === 'lire')
+    return `<div class="carte ligne"><div><strong>Plan verrouillé</strong><div class="petit">Touche une culture pour l'ouvrir.</div></div><button class="btn fort" data-act="modifier-plan">Modifier</button></div>`;
   if (plan.mode === 'planter')
     return `<div class="ligne"><h2>Que veux-tu planter ?</h2><button class="btn clair" data-act="catalogue">Tout voir</button></div>${ruban('outil', plan.espece)}
       ${choix('forme', [['rang', 'Rang'], ['zone', 'Zone'], ['plant', 'Un plant']], plan.forme)}
@@ -281,9 +284,11 @@ const pucesJardins = (nouveau) => `<div class="puces" role="group" aria-label="M
 const COTES = [['gauche', 'À gauche'], ['droite', 'À droite'], ['haut', 'En haut'], ['bas', 'En bas']];
 const espace = () => `<div class="carte"><h3>Taille de l'espace : ${metres(ici().cols)} × ${metres(ici().lignes)}</h3><p class="petit">Ajoute ou enlève de l'herbe autour de ton potager.</p>
   <div class="cotes">${COTES.map(([k, n]) => `<div><button data-act="ajuster" data-id="${k}" data-n="-2" aria-label="Réduire ${n.toLowerCase()}">−</button><span>${n}</span><button data-act="ajuster" data-id="${k}" data-n="2" aria-label="Agrandir ${n.toLowerCase()}">+</button></div>`).join('')}</div></div>`;
+const forme = () => !plan.pose && ['dessiner', 'effacer'].includes(plan.mode);
+const libre = () => plan.main || (plan.mode === 'lire' && !plan.pose);
 function barre() {
-  const photo = plan.mode !== 'planter' && !plan.pose;
-  return `<div class="barre-plan"><button data-act="zoom" data-id="0.75" aria-label="Dézoomer">−</button><button data-act="zoom" data-id="1.34" aria-label="Zoomer">+</button><button data-act="main" id="main" aria-pressed="${plan.main}">Se déplacer</button>
+  const photo = forme();
+  return `<div class="barre-plan"><button data-act="zoom" data-id="0.75" aria-label="Dézoomer">−</button><button data-act="zoom" data-id="1.34" aria-label="Zoomer">+</button>${plan.mode === 'lire' && !plan.pose ? '' : `<button data-act="main" id="main" aria-pressed="${plan.main}">Se déplacer</button>`}
     ${!photo ? '' : plan.photos[potager.actif] ? '<button class="oter" data-act="oter-photo">× Retirer la photo</button>' : `<button class="droite" data-act="photo">Photo en fond</button>`}<input type="file" id="photo" accept="image/*" hidden /></div>`;
 }
 
@@ -300,12 +305,12 @@ function pagePotager() {
   return `${entete('Potager', `${esc(ici().nom)}, vu de dessus : ${metres(ici().cols)} sur ${metres(ici().lignes)}.`)}
     <section class="bloc">
       ${pucesJardins(true)}
-      ${plan.pose ? '' : choix('mode', [['planter', 'Planter'], [plan.mode === 'effacer' ? 'effacer' : 'dessiner', 'Dessiner la forme']], plan.mode)}
+      ${plan.pose || plan.mode === 'lire' ? '' : `<div class="carte ligne en-cours"><strong>Modification en cours</strong><button class="btn fort" data-act="enregistrer-plan">Enregistrer</button></div>` + choix('mode', [['planter', 'Planter'], [plan.mode === 'effacer' ? 'effacer' : 'dessiner', 'Dessiner la forme']], plan.mode)}
       ${outils()}
       ${barre()}
-      <div class="grille${plan.main ? ' main' : ''}" id="cadre">${dessinPlan(potager, auj, plan.mode === 'planter' ? null : plan.photos[potager.actif])}</div>
+      <div class="grille${libre() ? ' libre' : ''}${plan.main ? ' main' : ''}" id="cadre">${dessinPlan(potager, auj, forme() ? plan.photos[potager.actif] : null)}</div>
       <div class="legende"><span style="--c:var(--semer)">Prévu</span><span style="--c:var(--terre)">En terre</span><span style="--c:var(--recolter)">À récolter</span></div>
-      ${plan.mode === 'planter' || plan.pose ? '' : espace()}
+      ${forme() ? espace() : ''}
       ${actives.length ? `<h2>Dans ton potager</h2><div class="cultures">${actives.map(carte).join('')}</div>` : ''}
       ${finis.length ? `<h2>Déjà récolté</h2><div class="cultures">${finis.map(carte).join('')}</div>` : ''}
     </section>`;
@@ -316,7 +321,7 @@ function gestes() {
   if (!svg) return;
   cadrer();
   brancher(svg, ici(), () => {
-    if (plan.main) return null;
+    if (libre()) return null;
     if (plan.pose) {
       const { p, copie } = plan.pose;
       const essai = (z) => ({ ...p, ...z, jardin: potager.actif, id: copie ? '' : p.id, fait: copie ? true : p.fait, date: copie ? versIso(auj) : p.date });
@@ -358,7 +363,7 @@ function gestes() {
     zoomer(f, x, y);
     c.scrollLeft -= dx;
     c.scrollTop -= dy;
-  });
+  }, (c) => { const p = !plan.pose && sous(potager, c); if (p) fiche(p); });
 }
 /** Taille des cases à l'écran et position de la vue, gardées pour chaque potager. */
 function cadrer() {
@@ -371,7 +376,7 @@ function cadrer() {
   c.scrollLeft = v.x ?? (j.terre.length ? x * v.taille : 0);
   c.scrollTop = v.y ?? (j.terre.length ? y * v.taille : 0);
   c.onscroll = () => { v.x = c.scrollLeft; v.y = c.scrollTop; };
-  $('#main').hidden = !plan.main && c.scrollWidth <= c.clientWidth + 1 && c.scrollHeight <= c.clientHeight + 1;
+  if ($('#main')) $('#main').hidden = !plan.main && c.scrollWidth <= c.clientWidth + 1 && c.scrollHeight <= c.clientHeight + 1;
 }
 /** Zoome autour d'un point de l'écran, ou du centre de la vue. */
 function zoomer(f, x, y) {
@@ -395,6 +400,7 @@ function voirJardin(id) {
   if (id === potager.actif) return true;
   plan.avant = null;
   plan.main = false;
+  if (!plan.pose) plan.mode = 'lire';
   return sauver({ ...potager, actif: id });
 }
 function formJardin(j) {
@@ -698,10 +704,13 @@ const FORMULAIRES = {
 
 const fermerSi = (ok) => ok && feuille.close();
 const visite = () => { aller('accueil'); lancer(saisonDe(position(auj)), () => { if (!potager.reglages.tutoVu) sauver({ ...potager, reglages: { ...potager.reglages, tutoVu: true } }); }); };
-const poser = (id, copie) => { feuille.close(); voirJardin(trouver(id).jardin); plan.main = false; plan.pose = { p: trouver(id), copie }; plan.mode = 'planter'; aller('potager'); };
+const verrouiller = () => Object.assign(plan, { mode: 'lire', pose: null, date: null, avant: null, main: false });
+const poser = (id, copie) => { feuille.close(); voirJardin(trouver(id).jardin); plan.main = false; plan.pose = { p: trouver(id), copie }; aller('potager'); };
 
 const ACTIONS = {
-  onglet: ({ id }) => { plan.pose = null; aller(id); },
+  onglet: ({ id }) => { verrouiller(); aller(id); },
+  'modifier-plan': () => { plan.mode = 'planter'; afficher(); },
+  'enregistrer-plan': () => { verrouiller(); if (sauver(potager, 'Potager enregistré.')) aller('potager'); },
   retour: () => { vu = auj; $('#temps').value = auj; majTemps(); },
   plus: () => ouvrir('Ajouter', `<div class="menu"><button class="btn fort" data-act="planter">Un semis ou une plantation</button><button class="btn clair" data-act="graine">Un sachet de graines</button><button class="btn clair" data-act="arbre">Un arbre fruitier</button></div>`),
   planter: () => { feuille.close(); plan.mode = 'planter'; plan.pose = null; aller('potager'); },

@@ -57,9 +57,10 @@ export const sous = (potager, [x, y]) =>
 
 /**
  * options() donne { forme, valide(zone), fini(zone, simpleTouche) } au moment du geste, ou null pour laisser défiler.
+ * Quand options() est null, une simple touche appelle toucher(case).
  * Un doigt trace ; deux doigts déplacent la vue et zooment, par deplacer(dx, dy, facteur, x, y).
  */
-export function brancher(svg, { cols, lignes }, options, deplacer) {
+export function brancher(svg, { cols, lignes }, options, deplacer, toucher) {
   const apercu = svg.querySelector('#apercu');
   let depart = null, o = null, zone = null;
   const doigts = new Map();
@@ -107,6 +108,7 @@ export function brancher(svg, { cols, lignes }, options, deplacer) {
     cacher();
     o.fini(zone, touche);
   };
+  svg.addEventListener('click', (ev) => { if (!options()) toucher(ou(ev)); });
   svg.addEventListener('pointerup', lever);
   svg.addEventListener('pointercancel', lever);
 }
