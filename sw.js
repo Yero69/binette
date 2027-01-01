@@ -3,16 +3,16 @@
 // Liste écrite par « npm run version-app », à lancer après toute modification de l'app.
 const FICHIERS = {
   './': '1c920c49da01',
-  'style.css': 'ddda83b7aab3',
+  'style.css': '3c798cf9f040',
   'manifest.webmanifest': 'd1aa90d6e2ec',
   'icons/icone.svg': '2cd92ce7169a',
   'icons/icone-180.png': '1a72143ac017',
   'icons/icone-192.png': 'ac572253d9d1',
-  'js/app.js': '39c25655b18c',
+  'js/app.js': '340b57b54db5',
   'js/arbres.js': '8020640fd5cf',
   'js/base.js': '916c15024f0e',
   'js/especes.js': 'a2fa3e902bf7',
-  'js/graines.js': 'f78c60ce6a89',
+  'js/graines.js': 'e1a0c565e9a4',
   'js/legumes-base.js': 'fb2a2a87be53',
   'js/legumes.js': 'e73644d9de47',
   'js/mascotte.js': 'fa6595da1e2a',
@@ -30,7 +30,7 @@ const FICHIERS = {
   'fonts/nunito-latin-700-normal.woff2': 'af0df1cba979',
   'fonts/nunito-latin-800-normal.woff2': '3393d4ba18b9',
 };
-const CACHE = 'binette-5109377a5f26';
+const CACHE = 'binette-69c5d2d42c13';
 
 const empreinte = async (r) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await r.arrayBuffer()))].slice(0, 6).map((n) => n.toString(16).padStart(2, '0')).join('');
 

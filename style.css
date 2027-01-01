@@ -269,3 +269,4 @@ label select { padding-right: 38px; background-image: url("data:image/svg+xml,%3
 optgroup { font-weight: 700; }
 .carte > h2 + .btn { margin-top: 10px; }
 @media (max-width: 350px) { .tache { gap: 8px; } .tache > .legume { width: 40px; height: 41px; } .tache .btn { padding: 8px 12px; font-size: 14px; } }
+.etats .etat { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }

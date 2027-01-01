@@ -3,6 +3,8 @@ import { espece, toutes } from './especes.js';
 import { versIso, versNumero } from './potager.js';
 
 export const COLS_MAX = 6, LIGNES_MAX = 10;
+/** Se plantent, mais s'achètent et se rangent comme des graines. */
+export const BULBES = ['potato', 'garlic', 'shallot'];
 /** Nom d'une case : celui donné par l'utilisateur, sinon A1, A2, B1… */
 export const nomCase = (e, n) => e.noms[n] || `${String.fromCharCode(65 + Math.floor(n / e.cols))}${(n % e.cols) + 1}`;
 /** Sachets encore utilisables, du plus pressé au plus tranquille ; sans année à la fin. */

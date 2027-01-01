@@ -13,7 +13,7 @@ import { alertes, archives, arrosage, chercherLieu, ciel, feuVert, gelees, previ
 import { brancher, dessinPlan, image, miniature, sous, trace } from './plan.js';
 import { lancer } from './tuto.js';
 import { imageLegume } from './legumes.js';
-import { COLS_MAX, LIGNES_MAX, aPrevoir, enReserve, limite, nomCase, parUrgence, range, retailler } from './graines.js';
+import { BULBES, COLS_MAX, LIGNES_MAX, aPrevoir, enReserve, limite, nomCase, parUrgence, range, retailler } from './graines.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -230,7 +230,7 @@ function accueil() {
   const chaud = m?.jours[m.i].max;
   if (enPot.length && chaud >= 25) al.push(['Pense à tes pots', `${Math.round(chaud)}° aujourd'hui : touche la terre, et arrose si elle est sèche.`]);
   // d'abord les plantes de l'utilisateur, puis les plus courantes
-  const connues = new Set([...potager.graines.filter((s) => s.stock !== 'vide'), ...potager.plantations].map((x) => x.espece));
+  const connues = new Set([...potager.favoris, ...[...potager.graines.filter((s) => s.stock !== 'vide'), ...potager.plantations].map((x) => x.espece)]);
   const possibles = aSemer(moisActuel()).filter((e) => e.cat !== 'arbre');
   const rang = (e) => (connues.has(e.id) ? 0 : e.base ? 2 : 1);
   const idees = [...possibles].sort((a, b) => rang(a) - rang(b)).slice(0, 5).map((e) => e.pluriel.toLowerCase());
@@ -262,7 +262,7 @@ function prevoir() {
   const tout = aPrevoir(potager, auj, mode === 'favoris'), l = tout.slice(0, 3);
   const ligne = (x) => {
     const e = espece(x.id);
-    return `<div class="carte ligne tache">${imageLegume(e.dessin)}<div><strong>${esc(e.nom)}</strong><div class="petit">${x.texte} dès ${MOIS[x.mois - 1]}${x.semis && x.stock ? ` · ${ETAT_STOCK[x.stock]}` : ''}</div></div>${x.semis && potager.reglages.graines && !['ok', 'achat'].includes(x.stock) ? `<button class="btn clair" data-act="acheter" data-id="${x.id}" aria-label="Ajouter ${esc(e.nom)} à ma liste d'achats">À acheter</button>` : `<button class="btn clair" data-act="plante" data-id="${x.id}" aria-label="Voir ${esc(e.nom)}">Voir</button>`}</div>`;
+    return `<div class="carte ligne tache">${imageLegume(e.dessin)}<div><strong>${esc(e.nom)}</strong><div class="petit">${x.texte} dès ${MOIS[x.mois - 1]}${x.stock ? ` · ${ETAT_STOCK[x.stock]}` : ''}</div></div>${(x.semis || BULBES.includes(x.id)) && potager.reglages.graines && !['ok', 'achat'].includes(x.stock) ? `<button class="btn clair" data-act="acheter" data-id="${x.id}" aria-label="Ajouter ${esc(e.nom)} à ma liste d'achats">À acheter</button>` : `<button class="btn clair" data-act="plante" data-id="${x.id}" aria-label="Voir ${esc(e.nom)}">Voir</button>`}</div>`;
   };
   return `<h2>À prévoir</h2>${choix('prevoir', [['favoris', 'Mes favoris'], ['toutes', 'Toutes les plantes']], mode)}
     ${l.map(ligne).join('') || `<p class="petit">${mode === 'favoris' && !potager.favoris.length ? 'Touche le cœur d’une plante pour la retrouver ici un peu avant sa période.' : 'Rien ne commence dans les six prochaines semaines.'}</p>`}
@@ -586,7 +586,7 @@ const arbreDe = (e) => ARBRES.find((a) => a.base === e.id);
 function fichePlante(e) {
   const b = (act, nom, d, c = '') => `<button class="outil ${c}" data-act="${act}" data-id="${e.id}">${icone(d)}${nom}</button>`;
   const aime = potager.favoris.includes(e.id);
-  ouvrir(esc(e.nom), `${scenette(e, 1)}<div class="outils">${b('favori', aime ? 'Favori' : 'Aimer', SVG.coeur, aime ? 'aimee' : '')}${e.cat === 'arbre' ? '' : b('planter-ca', 'Planter', 'M12 21v-9M12 12c-5 0-7-3-7-7 5 0 7 3 7 7zM12 14c4 0 6-2 6-6-4 0-6 2-6 6z') + b('graine', "J'ai des graines", SVG.sachet)}${arbreDe(e) ? b('arbre-ca', 'Au verger', SVG.arbre) : ''}${e.perso ? b('oter-espece', 'Retirer', 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', 'danger') : ''}</div>${conseils(e)}`);
+  ouvrir(esc(e.nom), `${scenette(e, 1)}<div class="outils">${b('favori', aime ? 'Favori' : 'Aimer', SVG.coeur, aime ? 'aimee' : '')}${e.cat === 'arbre' ? '' : b('planter-ca', 'Planter', 'M12 21v-9M12 12c-5 0-7-3-7-7 5 0 7 3 7 7zM12 14c4 0 6-2 6-6-4 0-6 2-6 6z') + (potager.reglages.graines ? b('graine', "J'ai des graines", SVG.sachet) : '')}${arbreDe(e) && potager.reglages.verger ? b('arbre-ca', 'Au verger', SVG.arbre) : ''}${e.perso ? b('oter-espece', 'Retirer', 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', 'danger') : ''}</div>${conseils(e)}`);
 }
 const filtreur = (k, n) => `<button class="btn clair filtre" data-act="filtre" data-id="${k}" aria-pressed="${filtre[k]}">${n}</button>`;
 const champRecherche = () => `<input type="search" id="recherche" placeholder="Rechercher" aria-label="Rechercher" value="${esc(filtre.texte)}" />`;
@@ -843,15 +843,16 @@ function indice() {
   majVarietes(f, p.espece);
   for (const b of f.querySelectorAll('.jours button')) b.setAttribute('aria-pressed', b.dataset.date === p.date);
   $('#valider').textContent = f.dataset.id ? 'Enregistrer' : p.fait ? "C'est en terre !" : 'Je le prévois';
-  $('#indice').innerHTML = `<p class="petit">${r?.pret ? `Récolte vers le <strong>${enClair(versIso(r.pret), true)}</strong>, d'après ${p.duree ? 'ta durée' : dateSelonVariete(p, auj) ? 'les mois de ta variété' : 'mes repères'}.` : 'Je n’ai pas de durée fiable pour ce départ. Note celle de ton sachet ci-dessus pour obtenir une date de récolte.'}</p>${p.mode === 'semis' ? monSachet(p) : ''}${reperesVariete(infoVariete(p.espece, p.variete))}${feu ? `<p class="feu ${feu.ok ? 'oui' : 'non'}">${feu.texte}</p>` : ''}${ok ? listeAvis(avis(potager, p, auj)) : ''}`;
+  $('#indice').innerHTML = `<p class="petit">${r?.pret ? `Récolte vers le <strong>${enClair(versIso(r.pret), true)}</strong>, d'après ${p.duree ? 'ta durée' : dateSelonVariete(p, auj) ? 'les mois de ta variété' : 'mes repères'}.` : 'Je n’ai pas de durée fiable pour ce départ. Note celle de ton sachet ci-dessus pour obtenir une date de récolte.'}</p>${potager.reglages.graines && (p.mode === 'semis' || BULBES.includes(p.espece)) ? monSachet(p) : ''}${reperesVariete(infoVariete(p.espece, p.variete))}${feu ? `<p class="feu ${feu.ok ? 'oui' : 'non'}">${feu.texte}</p>` : ''}${ok ? listeAvis(avis(potager, p, auj)) : ''}`;
   typographie($('#indice'));
 }
 /** Le sachet à ouvrir en premier pour ce semis : celui dont la date limite est la plus proche. */
 function monSachet(p) {
   const l = parUrgence(potager.graines.filter((s) => enReserve(s) && s.espece === p.espece && (!p.variete || simple(s.variete) === simple(p.variete))));
   if (!l.length) return '';
-  const s = l.find((x) => limite(x, annee()) !== 'passe') ?? l[0], t = limite(s, annee());
-  return `<p class="feu ${t === 'passe' ? 'non' : 'oui'}">Ton sachet${s.variete ? ` « ${esc(s.variete)} »` : ''}${t === 'passe' ? ` est périmé depuis ${s.annee}` : t === 'cette' ? ' est à finir cette année' : t ? ` est bon jusqu'en ${s.annee}` : ' est en stock'}${s.place ? `. Il est rangé ici : ${esc(placeDe(s))}` : ''}.</p>`;
+  const an = dateValide(p.date) ? +p.date.slice(0, 4) : annee(); // l'année du semis, pas forcément celle d'aujourd'hui
+  const s = l.find((x) => limite(x, an) !== 'passe') ?? l[0], t = limite(s, an);
+  return `<p class="feu ${t === 'passe' ? 'non' : 'oui'}">Ton sachet${s.variete ? ` « ${esc(s.variete)} »` : ''}${t === 'passe' ? (an > annee() ? ` sera périmé : il est à semer avant fin ${s.annee}` : ` est périmé depuis ${s.annee}`) : t === 'cette' ? (an > annee() ? ` sera à finir en ${s.annee}` : ' est à finir cette année') : t ? ` est bon jusqu'en ${s.annee}` : ' est en stock'}${s.place ? `. Il est rangé ici : ${esc(placeDe(s))}` : ''}.</p>`;
 }
 function validerCulture(f) {
   const erreur = (t) => (f.querySelector('.erreur').textContent = t);
@@ -999,6 +1000,10 @@ const visite = () => { aller('accueil'); lancer(saisonDe(position(auj)), () => {
 const verrouiller = () => (filtre.aRanger = null, Object.assign(plan, { mode: 'lire', pose: null, bacPose: null, date: null, avant: null, main: false }));
 const poser = (id, copie) => { feuille.close(); voirJardin(trouver(id).jardin); plan.main = false; plan.pose = { p: trouver(id), copie }; aller('potager'); };
 
+function noterAchat(espece, variete) {
+  if (potager.graines.some((s) => s.stock === 'achat' && s.espece === espece && simple(s.variete) === simple(variete))) { dire('Déjà sur ta liste d’achats.'); return true; }
+  return sauver(mettre('graines', { id: nouvelId('g'), espece, variete, stock: 'achat', annee: null, place: null }), 'Ajouté à ta liste d’achats.');
+}
 const ACTIONS = {
   onglet: ({ id }) => { verrouiller(); if (!['graines', 'plantes'].includes(id) || id !== onglet) Object.assign(filtre, { texte: '', mois: false }); aller(id); },
   'modifier-plan': () => { plan.mode = 'planter'; afficher(); },
@@ -1021,8 +1026,8 @@ const ACTIONS = {
   favori: ({ id }) => { const a = potager.favoris.includes(id); if (sauver({ ...potager, favoris: a ? potager.favoris.filter((x) => x !== id) : [...potager.favoris, id] }, a ? 'Retiré des favoris.' : 'Ajouté à tes favoris !')) fichePlante(espece(id)); },
   prevoir: ({ id }) => sauver({ ...potager, reglages: { ...potager.reglages, prevoir: id } }),
   'voir-bientot': () => { Object.assign(filtre, { mois: false, favoris: false, bientot: potager.favoris.length > 0 || potager.reglages.prevoir !== 'favoris', cat: '', texte: '' }); aller('plantes'); },
-  acheter: ({ id }) => sauver(mettre('graines', { id: nouvelId('g'), espece: id, variete: '', stock: 'achat', annee: null, place: null }), 'Ajouté à ta liste d’achats.'),
-  achat: () => catalogue('Que faut-il acheter ?', (id, variete) => { if (sauver(mettre('graines', { id: nouvelId('g'), espece: id, variete, stock: 'achat', annee: null, place: null }), 'Ajouté à ta liste d’achats.')) feuille.close(); }),
+  acheter: ({ id }) => noterAchat(id, ''),
+  achat: () => catalogue('Que faut-il acheter ?', (id, variete) => fermerSi(noterAchat(id, variete))),
   racheter: ({ id }) => sauver(mettre('graines', { ...trouver(id, 'graines'), stock: 'achat', annee: null }), 'Ajouté à ta liste d’achats.'),
   achete: ({ id }) => formGraine(trouver(id, 'graines')),
   sachet: ({ id }) => formGraine(trouver(id, 'graines')),
