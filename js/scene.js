@@ -206,15 +206,17 @@ export function vignette(dessin, g = 1) {
 
 /**
  * terre : liste de [x, y] en cases ; plants : { dessin, nombre, x, y, w, h, g } en cases.
+ * bacs : pots et jardinières d'un balcon, { x, y, w, h, rond } ; null pour un potager en terre.
  * Le plan est recadré et mis à l'échelle pour remplir la pelouse, à droite de la cabane.
  */
-export function dessiner(t, terreCases, plants) {
+export function dessiner(t, terreCases, plants, bacs = null) {
   const o = [];
   const { f, l, rond, boite, feuille, V } = outils(o);
   const herbe = teinte(SOL, t),
     z = saisonDe(t),
     neige = (z === 'hiver' && t < 1.8) || t >= 11.9,
     terre = neige ? '#a58f80' : '#6b4026';
+  const decorJardin = () => {
   boite(0, 0, 11, 8, -1.1, 0.8, '#6b4026', '#6b4026', '#55301b');
   boite(0, 0, 11, 8, -0.3, 0.3, herbe, mix(herbe, '#1f6b45', 0.25), mix(herbe, '#1f6b45', 0.42));
   for (const [x, y] of [[2.75, 2.9], [2.6, 1.7], [2.3, 4], [2.2, 5], [2.1, 6], [2.1, 7]]) {
@@ -306,14 +308,42 @@ export function dessiner(t, terreCases, plants) {
     ),
     neige ? '#dfeaee' : '#d96f2c',
   );
+  };
+  // balcon : plancher de bois, mur et garde-corps au fond, porte-fenêtre à la place de la cabane
+  const decorBalcon = () => {
+    const bois = neige ? '#e6e0d6' : '#d9a873', mur = '#f3e3cc', mur2 = '#e6cfb0';
+    boite(0, 0, 11, 8, -0.7, 0.7, bois, '#a8652f', '#8a5126');
+    for (let y = 1; y < 8; y++) l('M' + pt(P(0, y, 0)) + 'L' + pt(P(11, y, 0)), mix(bois, '#6b4026', 0.28), 1.4);
+    f(poly(P(0, 0, 0), P(0, 8, 0), P(0, 8, 3.1), P(0, 0, 3.1)), mur);
+    f(poly(P(0, 2.4, 0), P(0, 5.4, 0), P(0, 5.4, 2.7), P(0, 2.4, 2.7)), '#7a4523');
+    for (const [a, b] of [[2.6, 3.8], [4, 5.2]]) f(poly(P(0, a, 0.25), P(0, b, 0.25), P(0, b, 2.5), P(0, a, 2.5)), '#a9d8e6');
+    f(poly(P(0, 0, 3.1), P(0, 8, 3.1), P(0.35, 8, 3.1), P(0.35, 0, 3.1)), neige ? '#ffffff' : mur2);
+    for (let x = 0.5; x <= 11; x += 0.75) l('M' + pt(P(x, 0, 0)) + 'L' + pt(P(x, 0, 1.3)), '#56707a', 2);
+    l('M' + pt(P(0, 0, 1.3)) + 'L' + pt(P(11, 0, 1.3)), '#3d545d', 4);
+  };
+  if (bacs) decorBalcon();
+  else decorJardin();
   // parcelles, de n'importe quelle forme
   const xs = terreCases.map((c) => c[0]), ys = terreCases.map((c) => c[1]);
   const x0 = Math.min(...xs), y0 = Math.min(...ys), larg = Math.max(...xs) - x0 + 1, haut = Math.max(...ys) - y0 + 1;
-  const e = terreCases.length ? Math.min(7.5 / larg, 7.2 / haut, 1) : 1;
-  const ox = 3 + (7.5 - larg * e) / 2, oy = 0.4 + (7.2 - haut * e) / 2;
+  const e = terreCases.length ? Math.min(7.5 / larg, (bacs ? 6.4 : 7.2) / haut, bacs ? 1.5 : 1) : 1;
+  const ox = (bacs ? 2.4 : 3) + (7.5 - larg * e) / 2, oy = (bacs ? 0.9 : 0.4) + ((bacs ? 6.4 : 7.2) - haut * e) / 2;
   const X = (x) => ox + (x - x0) * e, Y = (y) => oy + (y - y0) * e;
   const la = new Set(terreCases.map((c) => c.join()));
-  const Z = 0.25;
+  const Z = bacs ? 0.75 : 0.25;
+  for (const b of [...(bacs ?? [])].sort((p, q) => p.x + p.y - q.x - q.y)) {
+    const u = 0.08 * e, x = X(b.x) + u, y = Y(b.y) + u, w = b.w * e - 2 * u, h = b.h * e - 2 * u;
+    if (b.rond) {
+      const c = P(x + w / 2, y + h / 2, 0), r = (w / 2) * A * 1.38, ry = (w / 2) * B * 1.38, haut2 = Z * C;
+      f(`M${(c[0] - r).toFixed(1)} ${(c[1] - haut2).toFixed(1)}L${(c[0] - r * 0.78).toFixed(1)} ${c[1].toFixed(1)}a${(r * 0.78).toFixed(1)} ${(ry * 0.78).toFixed(1)} 0 0 0 ${(r * 1.56).toFixed(1)} 0L${(c[0] + r).toFixed(1)} ${(c[1] - haut2).toFixed(1)}Z`, '#c9683c');
+      rond(c[0], c[1] - haut2, r, '#e08a5a', ry);
+      rond(c[0], c[1] - haut2, r * 0.82, terre, ry * 0.82);
+    } else {
+      boite(x, y, w, h, 0, Z, '#e2a45c', '#c98a45', '#a8652f');
+      const v = Math.min(0.14, w / 5, h / 5);
+      f(poly(P(x + v, y + v, Z), P(x + w - v, y + v, Z), P(x + w - v, y + h - v, Z), P(x + v, y + h - v, Z)), terre);
+    }
+  }
   // une bande par suite de cases : beaucoup plus léger sur un grand terrain
   const bandes = [];
   for (const [x, y] of [...terreCases].sort((a, b) => a[1] - b[1] || a[0] - b[0])) {
@@ -322,7 +352,7 @@ export function dessiner(t, terreCases, plants) {
     if (s && s.y === y && s.x + s.n === x && pareil(1) && pareil(-1)) s.n++;
     else bandes.push({ x, y, n: 1 });
   }
-  for (const { x, y, n } of bandes) {
+  for (const { x, y, n } of bacs ? [] : bandes) {
     const a = X(x), b = X(x + n), c = Y(y), d = Y(y + 1);
     const bord = (p, q) => l('M' + pt(p) + 'L' + pt(q), '#e2a45c', 3.4);
     if (!la.has(`${x},${y + 1}`)) f(poly(P(a, d, 0), P(b, d, 0), P(b, d, Z), P(a, d, Z)), '#c98a45');
@@ -348,8 +378,8 @@ export function dessiner(t, terreCases, plants) {
         pl.push([px + py, dessin, px, py, Math.max(0.03, g * (0.9 + (0.1 * ((i * 7 + j * 3) % 3)) / 2)), k]);
       }
   }
-  pl.push([4.6, 'tonneau', 1.2, 3.4]);
-  if (z === 'ete') for (const y of [4.9, 5.9, 6.9]) pl.push([0.7 + y, 'soleil', 0.7, y, 1, 1]);
+  if (!bacs) pl.push([4.6, 'tonneau', 1.2, 3.4]);
+  if (!bacs && z === 'ete') for (const y of [4.9, 5.9, 6.9]) pl.push([0.7 + y, 'soleil', 0.7, y, 1, 1]);
   pl.sort((a, b) => a[0] - b[0]);
   for (const [, dessin, px, py, g, q] of pl) {
     const p = P(px, py, dessin === 'tonneau' || dessin === 'soleil' ? 0 : Z);

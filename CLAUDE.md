@@ -14,5 +14,8 @@ App web de suivi de potager, en français, pour iPhone d'abord. Sans dépendance
 - Le plan s'ouvre verrouillé (`plan.mode` = `lire`) : rien ne s'y trace avant « Modifier », et quitter l'onglet le reverrouille.
 - `js/potager.js` calcule, `js/meteo.js` interroge Open-Meteo, `js/plan.js` gère la grille, `js/scene.js` la vue illustrée, `js/stockage.js` est le seul à toucher aux données, `js/app.js` affiche.
 - Après toute modification de l'app, lancer `npm run version-app` : `sw.js` sert la copie du téléphone et ne se met à jour que si les empreintes de fichiers changent. Un test échoue en cas d'oubli.
+- Menu du bas : cinq boutons. Verger est dans Jardin ; Réglages et Idées s'ouvrent depuis l'accueil.
+- Balcon : `type: 'balcon'`, cases de 20 cm. `terre` est toujours déduite de `bacs` : passer par `poserBac` et `oterBac`, jamais par `redessiner`. Une culture tient dans un seul bac. Le bilan d'eau de la météo ne vaut pas pour les pots.
+- Graines : `js/graines.js`. `annee` est la date limite saisie par l'utilisateur, jamais devinée. `stock: 'achat'` = liste d'achats, sans sachet réel.
 - Idées remises à plus tard : `IDEES.md`.
 - Dépôt public : aucune donnée personnelle ni clé.

@@ -147,6 +147,18 @@ export const ROTATION = { Alliacées: 5, Solanacées: 4, Amaranthacées: 3 };
 // Associations : tradition de jardiniers, aucune étude trouvée pour les confirmer.
 export const BONS = [['carotte', 'oignon'], ['carotte', 'poireau'], ['carotte', 'laitue'], ['laitue', 'radis'], ['laitue', 'poireau'], ['carotte', 'tomate'], ['betterave', 'oignon'], ['betterave', 'radis']];
 export const MAUVAIS = [['haricot', 'oignon'], ['haricot', 'poireau'], ['betterave', 'haricot']];
+// Terre nécessaire en pot, en cm : [minimum trouvé, conseil le plus généreux]. Les guides ne sont pas d'accord entre eux.
+export const EN_POT = {
+  tomate: [30, 50], courgette: [40, 50], 'winter-squash': [30, 40], cucumber: [30, 40], 'sweet-pepper': [30, 40], 'hot-pepper': [30, 40], eggplant: [30, 40], potato: [40, 40], broccoli: [30, 45],
+  carotte: [20, 30], radis: [15, 25], laitue: [10, 25], haricot: [15, 30], oignon: [25, 25], betterave: [25, 25], epinard: [25, 25], 'swiss-chard': [25, 25], basil: [15, 15],
+};
+export const SOURCES_POT = [
+  'https://www.zollinger.bio/blog/entretien-du-jardin-9/un-potager-sur-votre-balcon-141',
+  'https://extension.umd.edu/resource/types-containers-growing-vegetables',
+  'https://extension.illinois.edu/sites/default/files/how_to_grow_fruits_vegetables_herbs_in_containers.pdf',
+  'https://dlc.cce.cornell.edu/pluginfile.php/376640/mod_resource/content/1/Vegetable%20and%20Herb%20Gardening%20in%20Containers.pdf',
+  'https://hort.extension.wisc.edu/articles/growing-vegetables-containers/',
+];
 export { ETUDES };
 export const SOURCES_CONSEILS = [
   'https://www.fondazioneslowfood.com/wp-content/uploads/2015/08/FRA_FICHE8_associations.pdf',

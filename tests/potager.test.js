@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { REPERES } from '../js/arbres.js';
 import { ARBRES, ESPECES, calerSurGel, espece } from '../js/especes.js';
-import { chercher, duree, MODELES, avancement, avis, cases, cle, conflit, croissance, dateValide, duMois, groupes, aFaire, ageArbre, etapeArbre, premiersFruits, prochainSoin, rythmeEau, ajuster, jardin, nouveauJardin, xy, lireSauvegarde, potagerVide, redessiner, stade, surTerre, taches, tracer, versIso, versNumero } from '../js/potager.js';
+import { bacDe, nouveauBalcon, oterBac, poserBac, chercher, duree, MODELES, avancement, avis, cases, cle, conflit, croissance, dateValide, duMois, groupes, aFaire, ageArbre, etapeArbre, premiersFruits, prochainSoin, rythmeEau, ajuster, jardin, nouveauJardin, xy, lireSauvegarde, potagerVide, redessiner, stade, surTerre, taches, tracer, versIso, versNumero } from '../js/potager.js';
 import { alertes, arrosage, feuVert, gelees, resume } from '../js/meteo.js';
 import { dessiner } from '../js/scene.js';
 import { legume } from '../js/legumes.js';
+import { aPrevoir, limite, nomCase, parUrgence, retailler } from '../js/graines.js';
 
 const auj = versNumero('2027-06-15');
 const plant = (o) => ({ id: 'a', jardin: 'j1', espece: 'laitue', variete: '', x: 2, y: 1, w: 6, h: 1, mode: 'semis', date: '2027-05-01', fait: true, duree: null, recolteLe: null, ...o });
@@ -106,7 +107,7 @@ test('ancien verger : repris sans perte, avec les seuls mois changés à la main
   assert.deepEqual(lireSauvegarde(JSON.parse(JSON.stringify(g))).potager, g);
 });
 test('sauvegarde : relecture fidèle, ancienne version reprise, fichier étranger refusé', () => {
-  const g = { ...avec(plant({ variete: 'Reine' })), graines: [{ id: 'g1', espece: 'e1', variete: '', stock: 'peu' }], especes: [{ id: 'e1', nom: 'Panais', dessin: 'carotte' }], lieu: { nom: 'Lyon', lat: 45.75, lon: 4.85 }, arroseLe: '2027-06-01' };
+  const g = { ...avec(plant({ variete: 'Reine' })), graines: [{ id: 'g1', espece: 'e1', variete: '', stock: 'peu', annee: 2028, place: { etagere: 'r1', n: 5 } }, { id: 'g2', espece: 'tomate', variete: '', stock: 'achat', annee: null, place: null }], favoris: ['tomate', 'e1'], etageres: [{ id: 'r1', nom: 'Garage', cols: 3, lignes: 2, noms: { 5: 'Racines' } }], especes: [{ id: 'e1', nom: 'Panais', dessin: 'carotte' }], lieu: { nom: 'Lyon', lat: 45.75, lon: 4.85 }, arroseLe: '2027-06-01' };
   assert.deepEqual(lireSauvegarde(JSON.parse(JSON.stringify(g))), { potager: g, ignorees: 0 });
   assert.throws(() => lireSauvegarde({ a: 1 }));
   assert.throws(() => lireSauvegarde(null));
@@ -196,7 +197,7 @@ test('ancienne sauvegarde à un seul potager : tout est repris à la même place
   const { jardin: _, ...ancienne } = plant({ x: 2, y: 11, w: 12, h: 1 });
   const { potager: g, ignorees } = lireSauvegarde({ version: 2, plan: { pas: 100, terre: MODELES.u[1].map((c) => xy(c)[1] * 16 + xy(c)[0]) }, plantations: [ancienne], especes: [], graines: [], arbres: [] });
   assert.equal(ignorees, 0);
-  assert.deepEqual(jardin(g), { id: 'j1', nom: 'Mon potager', pas: 100, cols: 16, lignes: 14, terre: MODELES.u[1] });
+  assert.deepEqual(jardin(g), { id: 'j1', nom: 'Mon potager', type: 'terre', pas: 100, cols: 16, lignes: 14, terre: MODELES.u[1] });
   assert.deepEqual(g.plantations, [{ ...ancienne, jardin: 'j1' }]);
   assert.ok(surTerre(jardin(g), g.plantations[0]));
 });
@@ -296,4 +297,63 @@ test('verger : deux récoltes par an, taille à cheval sur deux années', async 
   assert.ok(!faitEn(p, 'taille', 2027, 12));
   assert.ok(faitEn({ ...p, mois: {}, suivi: [{ type: 'taille', date: '2026', note: '' }] }, 'taille', 2026, 3));
   assert.ok(faitEn({ ...p, mois: {}, suivi: [{ type: 'taille', date: '2027-01-20', note: '' }] }, 'taille', 2027, 2));
+});
+test('version 4 : rien ne se perd, les nouveautés partent de zéro', () => {
+  const { favoris, etageres, ...g } = avec(plant());
+  const v4 = { ...g, version: 4, jardins: g.jardins.map(({ type, ...j }) => j), graines: [{ id: 'g1', espece: 'radis', variete: 'Flamboyant', stock: 'ok' }], reglages: { astuces: false, tutoVu: true } };
+  const { potager: p, ignorees } = lireSauvegarde(JSON.parse(JSON.stringify(v4)));
+  assert.equal(ignorees, 0);
+  assert.deepEqual(p.plantations, v4.plantations);
+  assert.deepEqual(p.graines, [{ ...v4.graines[0], annee: null, place: null }]);
+  assert.deepEqual(p.reglages, { astuces: false, tutoVu: true, verger: true, graines: true, prevoir: '' });
+  assert.deepEqual(lireSauvegarde(p), { potager: p, ignorees: 0 });
+});
+test('balcon : pots sans chevauchement, culture dans un seul pot, déplacement avec ce qui y pousse', () => {
+  const b = nouveauBalcon('b', 'Balcon', 15, 8), pot = (o) => ({ id: 'k1', nom: 'Jardinière', x: 1, y: 1, w: 4, h: 1, rond: false, prof: null, ...o });
+  let g = { ...potagerVide(), jardins: [b], actif: 'b' };
+  g = poserBac(g, pot());
+  g = poserBac(g, pot({ id: 'k2', x: 5 }));
+  assert.equal(poserBac(g, pot({ id: 'k3', x: 4 })), null);
+  assert.equal(poserBac(g, pot({ id: 'k3', x: 13 })), null);
+  assert.equal(surTerre(jardin(g), { x: 1, y: 1, w: 4, h: 1 }), true);
+  assert.equal(surTerre(jardin(g), { x: 3, y: 1, w: 4, h: 1 }), false, 'à cheval sur deux jardinières');
+  g = { ...g, plantations: [plant({ jardin: 'b', x: 2, y: 1, w: 2, h: 1 })] };
+  assert.equal(oterBac(g, 'k1'), null);
+  assert.equal(jardin(oterBac(g, 'k2')).bacs.length, 1);
+  const d = poserBac(g, pot({ y: 5 }));
+  assert.equal(d.plantations[0].y, 5);
+  assert.ok(surTerre(jardin(d), d.plantations[0]));
+  const a = ajuster(g, 'gauche', 2);
+  assert.equal(a.plantations[0].x, 4);
+  assert.ok(surTerre(jardin(a), a.plantations[0]));
+  assert.ok(bacDe(jardin(a), { x: 3, y: 1 }));
+  assert.deepEqual(lireSauvegarde(JSON.parse(JSON.stringify(a))), { potager: a, ignorees: 0 });
+  const peuProfond = poserBac({ ...g, plantations: [] }, pot({ prof: 20 }));
+  const t = plant({ jardin: 'b', espece: 'tomate', x: 1, y: 1, w: 1, h: 1 });
+  assert.ok(avis(peuProfond, t).some((x) => x.type === 'pot' && !x.bon));
+});
+test('sachets : dates limites, ordre, et étagère redimensionnée sans rien égarer', () => {
+  assert.deepEqual([2026, 2027, 2028, null].map((a) => limite({ annee: a }, 2027)), ['passe', 'cette', 'ok', null]);
+  assert.deepEqual(parUrgence([{ annee: null }, { annee: 2029 }, { annee: 2027 }]).map((s) => s.annee), [2027, 2029, null]);
+  const g = { ...potagerVide(), etageres: [{ id: 'r', nom: 'E', cols: 3, lignes: 2, noms: { 4: 'Tomates' } }], graines: [{ id: 'g', espece: 'tomate', variete: '', stock: 'ok', annee: null, place: { etagere: 'r', n: 4 } }] };
+  assert.equal(nomCase(g.etageres[0], 5), 'B3');
+  const grand = retailler(g, 'r', 4, 3);
+  assert.equal(nomCase(grand.etageres[0], grand.graines[0].place.n), 'Tomates');
+  assert.equal(grand.graines[0].place.n, 5);
+  assert.equal(retailler(g, 'r', 1, 2), null);
+  assert.equal(retailler(g, 'r', 3, 1), null);
+});
+test('à prévoir : seulement ce qui commence dans les six semaines, favoris en tête', () => {
+  for (let m = 1; m <= 12; m++) {
+    const jour = versNumero(`2027-${String(m).padStart(2, '0')}-10`);
+    for (const x of aPrevoir(potagerVide(), jour)) assert.ok(x.jour > jour && x.jour - jour <= 45, `${x.id} en ${m}`);
+  }
+  const jour = versNumero('2027-02-20'), g = { ...potagerVide(), favoris: ['haricot', 'carotte'] };
+  const fav = aPrevoir(g, jour, true).map((x) => x.id);
+  assert.ok(fav.every((id) => g.favoris.includes(id)));
+  const l = aPrevoir(g, jour);
+  assert.ok(l.findIndex((x) => !x.favori) >= fav.length);
+  const id = l[0].id, sachet = { id: 's', espece: id, variete: '', stock: 'ok', annee: 2026, place: null };
+  const etat = (o) => aPrevoir({ ...g, graines: [{ ...sachet, ...o }] }, jour).find((x) => x.id === id).stock;
+  assert.deepEqual([etat({}), etat({ annee: 2027 }), etat({ stock: 'vide' }), etat({ stock: 'achat', annee: null })], ['passe', 'ok', 'vide', 'achat']);
 });
