@@ -90,7 +90,7 @@ export const potagerVide = () => ({
   arroseLe: null,
   sauveLe: null,
   rappelLe: null,
-  reglages: { astuces: true, tutoVu: false, verger: true, graines: true, godets: true, rappel: true, prevoir: '' },
+  reglages: { astuces: true, tutoVu: false, verger: true, graines: true, godets: true, rappel: true, anime: true, prevoir: '' },
 });
 
 const croise = (a, b, marge = 0) => a.jardin === b.jardin && a.x < b.x + b.w + marge && b.x < a.x + a.w + marge && a.y < b.y + b.h + marge && b.y < a.y + a.h + marge;
@@ -557,7 +557,7 @@ export function lireSauvegarde(brut) {
   g.arroseLe = dateValide(brut.arroseLe) ? brut.arroseLe : null;
   g.sauveLe = dateValide(brut.sauveLe) ? brut.sauveLe : null;
   g.rappelLe = dateValide(brut.rappelLe) ? brut.rappelLe : null;
-  g.reglages = { godets: brut.reglages?.godets !== false, rappel: brut.reglages?.rappel !== false, astuces: brut.reglages?.astuces !== false, tutoVu: brut.reglages?.tutoVu === true, verger: brut.reglages?.verger !== false, graines: brut.reglages?.graines !== false, prevoir: ['favoris', 'toutes'].includes(brut.reglages?.prevoir) ? brut.reglages.prevoir : '' };
+  g.reglages = { godets: brut.reglages?.godets !== false, rappel: brut.reglages?.rappel !== false, anime: brut.reglages?.anime !== false, astuces: brut.reglages?.astuces !== false, tutoVu: brut.reglages?.tutoVu === true, verger: brut.reglages?.verger !== false, graines: brut.reglages?.graines !== false, prevoir: ['favoris', 'toutes'].includes(brut.reglages?.prevoir) ? brut.reglages.prevoir : '' };
   return { potager: g, ignorees };
 }
 export { definirPerso, toutes };

@@ -17,58 +17,52 @@ const SOL = [
   [11.7, '#b9b98c'],
   [12, '#e9f0f1'],
 ];
-/** Ciel du moment : genre est soleil, nuage, pluie ou neige. Dessiné derrière le potager, sauf ce qui tombe (dansLAir). */
-export function leCiel(genre, nuit) {
-  const o = [], rond = (x, y, r, f) => o.push({ d: `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`, f });
+/**
+ * Ciel du moment, en calques : « fixe » ne bouge pas, « a » et « b » bougent doucement (mouvement : rayons, etoiles ou nuages).
+ * genre est soleil, nuage, pluie ou neige ; peu : quelques nuages dans un ciel clair.
+ */
+export function leCiel(genre, nuit, peu = false) {
+  const c = { fixe: [], a: [], b: [], mouvement: 'nuages' };
+  const rond = (o, x, y, r, f) => o.push({ d: `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`, f });
+  const clair = genre === 'soleil';
   if (nuit) {
-    for (const [x, y, r] of [[92, 150, 1.8], [128, 104, 2.2], [168, 84, 1.5], [214, 98, 2], [262, 82, 1.6], [318, 138, 2], [60, 190, 1.5], [338, 188, 1.6]]) rond(x, y, r, '#fff6d0');
-    if (genre !== 'pluie' && genre !== 'neige') o.push({ d: 'M272 92a21 21 0 1 0 19 30a17 17 0 1 1 -19 -30Z', f: '#ffe9a8' });
-  } else if (genre === 'soleil') {
-    for (let i = 0; i < 12; i++) { const a = (i * Math.PI) / 6, c = Math.cos(a), s = Math.sin(a); o.push({ d: `M${(276 + 25 * c).toFixed(1)} ${(112 + 25 * s).toFixed(1)}L${(276 + 32 * c).toFixed(1)} ${(112 + 32 * s).toFixed(1)}`, f: 'none', s: '#fff3bf', w: 3.5 }); }
-    rond(276, 112, 19, '#fff3bf');
+    [[92, 150, 1.8], [128, 104, 2.2], [168, 84, 1.5], [214, 98, 2], [262, 82, 1.6], [318, 138, 2], [60, 190, 1.5], [338, 188, 1.6]].forEach(([x, y, r], i) => rond(!clair ? c.fixe : i % 2 ? c.a : c.b, x, y, r, '#fff6d0'));
+    if (genre !== 'pluie' && genre !== 'neige') c.fixe.push({ d: 'M272 92a21 21 0 1 0 19 30a17 17 0 1 1 -19 -30Z', f: '#ffe9a8' });
+    if (clair) c.mouvement = 'etoiles';
+  } else if (clair) {
+    c.mouvement = 'rayons';
+    for (let i = 0; i < 12; i++) { const a = (i * Math.PI) / 6, k = Math.cos(a), s = Math.sin(a); c.a.push({ d: `M${(276 + 25 * k).toFixed(1)} ${(112 + 25 * s).toFixed(1)}L${(276 + 32 * k).toFixed(1)} ${(112 + 32 * s).toFixed(1)}`, f: 'none', s: '#fff3bf', w: 3.5 }); }
+    rond(c.fixe, 276, 112, 19, '#fff3bf');
   }
-  if (genre !== 'soleil') {
-    const c = nuit ? '#6f8597' : genre === 'nuage' ? '#f4f8fa' : '#d3dee5';
-    for (const [x, y, k] of [[96, 112, 1], [214, 88, 0.85], [300, 132, 0.95]]) o.push({ d: 'M-32 10a13 13 0 0 1 2-26a19 19 0 0 1 36-5a15 15 0 0 1 22 31z', f: c, tr: `translate(${x} ${y}) scale(${k})` });
-  }
-  return o;
+  const teinteN = nuit ? '#6f8597' : clair || genre === 'nuage' ? '#f4f8fa' : '#d3dee5';
+  const nuage = (o, x, y, k) => o.push({ d: 'M-32 10a13 13 0 0 1 2-26a19 19 0 0 1 36-5a15 15 0 0 1 22 31z', f: teinteN, tr: `translate(${x} ${y}) scale(${k})` });
+  if (!clair) { nuage(c.a, 96, 112, 1); nuage(c.b, 214, 88, 0.85); nuage(c.a, 300, 132, 0.95); }
+  else if (peu) nuage(nuit ? c.fixe : c.b, 104, 108, 0.9);
+  return c;
 }
 
+/** Hauteur du motif qui tombe : il est dessiné deux fois, l'un au-dessus de l'autre, pour boucler sans saut. */
+export const CHUTE = 372;
+/** Ce qui tombe : pluie, neige ou feuilles, en deux calques de vitesses différentes. */
 export function dansLAir(t, genre = null) {
-  const z = saisonDe(t),
-    o = [];
-  const R = (i, k) => {
-    const v = Math.sin(i * 91.7 + k * 47.3) * 43758.5;
-    return v - Math.floor(v);
-  };
-  if (genre === 'pluie')
-    for (let i = 0; i < 34; i++) {
-      const x = R(i, 2) * 380 + 5, y = 110 + R(i, 3) * 235;
-      o.push({ d: `M${x.toFixed(1)} ${y.toFixed(1)}l-3 11`, f: 'none', s: '#cfe8f5', w: 2 });
-    }
-  if (genre ? genre === 'neige' : z === 'hiver')
-    for (let i = 0; i < 38; i++) {
+  const z = saisonDe(t), a = [], b = [];
+  const R = (i, k) => { const v = Math.sin(i * 91.7 + k * 47.3) * 43758.5; return v - Math.floor(v); };
+  const n1 = (x) => x.toFixed(1);
+  const poser = (i, s) => (i % 2 ? a : b).push(s);
+  const chute = genre === 'pluie' ? 'pluie' : (genre ? genre === 'neige' : z === 'hiver') ? 'neige' : z === 'automne' ? 'feuilles' : '';
+  if (chute === 'pluie') for (let i = 0; i < 44; i++) poser(i, { d: `M${n1(R(i, 2) * 386 + 3)} ${n1(R(i, 3) * CHUTE)}l-1 12`, f: 'none', s: '#cfe8f5', w: 2 });
+  if (chute === 'neige')
+    for (let i = 0; i < 46; i++) {
       const r = 1.4 + R(i, 1) * 2.2;
-      o.push({
-        d: `M${(R(i, 2) * 390 - r).toFixed(1)} ${(80 + R(i, 3) * 285).toFixed(1)}a${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(2 * r).toFixed(1)} 0a${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(-2 * r).toFixed(1)} 0Z`,
-        f: '#ffffff',
-      });
+      poser(i, { d: `M${n1(R(i, 2) * 390 - r)} ${n1(R(i, 3) * CHUTE)}a${n1(r)} ${n1(r)} 0 1 0 ${n1(2 * r)} 0a${n1(r)} ${n1(r)} 0 1 0 ${n1(-2 * r)} 0Z`, f: '#ffffff' });
     }
-  if (z === 'automne')
-    for (let i = 0; i < 15; i++) {
-      const x = R(i, 2) * 370 + 10,
-        y = 86 + R(i, 3) * 250,
-        a = R(i, 4) * 6.28,
-        n = 9 + R(i, 5) * 5,
-        c = Math.cos(a),
-        q = Math.sin(a);
-      const g = (u, v) => (x + u * c - v * q).toFixed(1) + ' ' + (y + u * q + v * c).toFixed(1);
-      o.push({
-        d: `M${g(0, 0)}Q${g(n * 0.5, -n * 0.5)} ${g(n, 0)}Q${g(n * 0.5, n * 0.5)} ${g(0, 0)}Z`,
-        f: ['#f6b04a', '#f28a45', '#c9431f'][i % 3],
-      });
+  if (chute === 'feuilles')
+    for (let i = 0; i < 18; i++) {
+      const x = R(i, 2) * 370 + 10, y = R(i, 3) * CHUTE, w = R(i, 4) * 6.28, n = 9 + R(i, 5) * 5, k = Math.cos(w), q = Math.sin(w);
+      const g = (u, v) => `${n1(x + u * k - v * q)} ${n1(y + u * q + v * k)}`;
+      poser(i, { d: `M${g(0, 0)}Q${g(n * 0.5, -n * 0.5)} ${g(n, 0)}Q${g(n * 0.5, n * 0.5)} ${g(0, 0)}Z`, f: ['#f6b04a', '#f28a45', '#c9431f'][i % 3] });
     }
-  return o;
+  return { chute, a, b };
 }
 const teinte = (T, t) => {
   let i = 0;
@@ -148,6 +142,15 @@ function outils(o) {
     feuille(x, y - 18, 60, 13, 6, '#3f9a46');
     for (let a = 0; a < 360; a += 40) feuille(x, y - 42, a, 10.5, 4.4, '#f2a81d');
     rond(x, y - 42, 5, '#6b4026');
+  };
+  V.nu = (x, y) => { // arbre sans feuilles
+    l(`M${x} ${y}V${y - 38}`, '#7a5230', 4);
+    for (const [h, a, b] of [[16, -13, -13], [20, 13, -14], [28, -9, -12], [31, 8, -12]]) l(`M${x} ${y - h}l${a} ${b}`, '#7a5230', 2.6);
+  };
+  V.bonhomme = (x, y) => {
+    rond(x, y - 8, 9.5, '#ffffff'); rond(x, y - 8, 9.5, '#dfeaf0', 9.5); rond(x - 1.2, y - 9, 8.2, '#ffffff'); rond(x, y - 22, 6.6, '#ffffff');
+    l(`M${x - 6} ${y - 16.5}h12`, '#d9463a', 3.4);
+    rond(x - 2.2, y - 23, 1, '#2b3a3f'); rond(x + 2.2, y - 23, 1, '#2b3a3f'); l(`M${x} ${y - 21}l4 1`, '#f28a45', 2);
   };
   V.arbre = (x, y, g) => {
     const h = 14 + 16 * g, r = 7 + 7 * g;
@@ -231,12 +234,14 @@ export function vignette(dessin, g = 1) {
  * bacs : pots et jardinières d'un balcon, { x, y, w, h, rond } ; null pour un potager en terre.
  * Le plan est recadré et mis à l'échelle pour remplir la pelouse, à droite de la cabane.
  */
-export function dessiner(t, terreCases, plants, bacs = null, blanc = null) {
+export function dessiner(t, terreCases, plants, bacs = null, sol = null) {
   const o = [];
   const { f, l, rond, boite, feuille, V } = outils(o);
-  const herbe = blanc === false && saisonDe(t) === 'hiver' ? '#9db36c' : teinte(SOL, t), // hiver doux : pas de neige, donc pas de pelouse blanche
+  // sol : « neige », « givre » (il gèle sans neiger), « nu » (hiver doux), ou null pour suivre la saison
+  const herbe = sol === 'neige' ? '#edf3f4' : sol === 'givre' ? '#c9dccb' : sol === 'nu' ? '#9db36c' : teinte(SOL, t),
     z = saisonDe(t),
-    neige = blanc ?? ((z === 'hiver' && t < 1.8) || t >= 11.9),
+    neige = sol ? sol === 'neige' : ((z === 'hiver' && t < 1.8) || t >= 11.9),
+    givre = sol === 'givre',
     terre = neige ? '#a58f80' : '#6b4026';
   const decorJardin = () => {
   boite(0, 0, 11, 8, -1.1, 0.8, '#6b4026', '#6b4026', '#55301b');
@@ -319,7 +324,7 @@ export function dessiner(t, terreCases, plants, bacs = null, blanc = null) {
       P(cx - 0.25, cy + cd + 0.2, H - 0.12),
       P(cx - 0.25, cy - 0.15, H - 0.12),
     ),
-    neige ? '#ffffff' : '#f28a45',
+    neige ? '#ffffff' : givre ? '#f3c3a2' : '#f28a45',
   );
   f(
     poly(
@@ -328,7 +333,7 @@ export function dessiner(t, terreCases, plants, bacs = null, blanc = null) {
       P(cx + cw + 0.25, cy + cd + 0.2, H - 0.12),
       P(cx + cw + 0.25, cy - 0.15, H - 0.12),
     ),
-    neige ? '#dfeaee' : '#d96f2c',
+    neige ? '#dfeaee' : givre ? '#e0a380' : '#d96f2c',
   );
   };
   // balcon : plancher de bois, mur et garde-corps au fond, porte-fenêtre à la place de la cabane
@@ -402,13 +407,15 @@ export function dessiner(t, terreCases, plants, bacs = null, blanc = null) {
   }
   if (!bacs) pl.push([4.6, 'tonneau', 1.2, 3.4]);
   if (!bacs && z === 'ete') for (const y of [4.9, 5.9, 6.9]) pl.push([0.7 + y, 'soleil', 0.7, y, 1, 1]);
+  if (!bacs && z === 'hiver') pl.push([6.3, 'nu', 0.8, 5.5, 1, 1]);
+  if (!bacs && neige) pl.push([8.3, 'bonhomme', 1, 7.3, 1, 1]);
   pl.sort((a, b) => a[0] - b[0]);
   for (const [, dessin, px, py, g, q] of pl) {
-    const p = P(px, py, dessin === 'tonneau' || dessin === 'soleil' ? 0 : Z);
+    const p = P(px, py, ['tonneau', 'soleil', 'nu', 'bonhomme'].includes(dessin) ? 0 : Z);
     if (dessin === 'tonneau') {
       f(`M${p[0] - 11} ${p[1] - 22}V${p[1]}a11 5.500 0 0 0 22 0V${p[1] - 22}Z`, '#7a4523');
       rond(p[0], p[1] - 22, 11, '#a8652f', 5.5);
-      rond(p[0], p[1] - 22, 8.5, neige ? '#ffffff' : '#7cc4dd', 4);
+      rond(p[0], p[1] - 22, 8.5, neige ? '#ffffff' : givre ? '#d9f0f7' : '#7cc4dd', 4);
       l(`M${p[0] - 11} ${p[1] - 9}a11 5.500 0 0 0 22 0`, '#a9babf', 2.4);
       continue;
     }

@@ -28,7 +28,7 @@ main { max-width: 560px; margin: 0 auto; padding-bottom: calc(110px + var(--bas)
 .mascotte { display: block; width: 100%; height: auto; overflow: visible; }
 
 .scene { position: relative; height: calc(372px + env(safe-area-inset-top, 0px)); padding-top: env(safe-area-inset-top, 0px); background: var(--fond); color: #fff; overflow: hidden; }
-.scene > svg { display: block; width: 100%; height: 372px; }
+#dessin { position: relative; height: 372px; overflow: hidden; } #dessin > svg { position: absolute; left: 0; top: 0; width: 100%; height: 372px; }
 .scene .haut { position: absolute; left: 20px; right: 16px; top: calc(16px + env(safe-area-inset-top, 0px)); display: flex; justify-content: space-between; align-items: center; }
 .scene h1 { font-size: 30px; line-height: 1; }
 .scene .date { position: absolute; left: 16px; right: 16px; bottom: 32px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
@@ -291,3 +291,34 @@ optgroup { font-weight: 700; }
 .ruban small { font-weight: 600; font-size: 12px; color: var(--gris); } .annee .puces { margin: 4px -20px 10px; } .annee .ruban { margin-top: 8px; }
 #recolte .btn + .btn { margin-top: 10px; } .sauve .actions { margin-top: 10px; } .scene .haut { align-items: flex-start; } .scene .haut h1 { line-height: 44px; } .scene .haut .ligne { align-items: flex-start; } .pile { display: grid; gap: 8px; }
 .etapes + .btn { display: block; margin: 10px auto 0; }
+
+/* Ciel animé : seuls transform et opacity changent, donc rien n'est redessiné */
+#dessin > .chute { top: -372px; height: 744px; } #dessin > .vide { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  #dessin:not(.fixe) > :is(.nuages, .rayons, .etoiles, .chute) { will-change: transform; }
+  #dessin:not(.fixe) > .nuages { animation: derive 18s ease-in-out infinite alternate; } #dessin:not(.fixe) > #ciel-b { animation-duration: 25s; animation-direction: alternate-reverse; }
+  #dessin:not(.fixe) > #ciel-a.rayons { transform-origin: calc(50% + min(81px, 20.77%)) calc(50% - min(74px, 18.97vw)); animation: tourne 70s linear infinite; }
+  #dessin:not(.fixe) > #ciel-b.rayons { animation: derive 25s ease-in-out infinite alternate; }
+  #dessin:not(.fixe) > .etoiles { animation: scintille 3.5s ease-in-out infinite alternate; } #dessin:not(.fixe) > #ciel-b.etoiles { animation: scintille 5s ease-in-out infinite alternate-reverse; }
+  #dessin:not(.fixe) > .neige { animation: flocons 20s linear infinite; } #dessin:not(.fixe) > #chute-b.neige { animation-duration: 29s; }
+  #dessin:not(.fixe) > .feuilles { animation: flocons 30s linear infinite; } #dessin:not(.fixe) > #chute-b.feuilles { animation-duration: 42s; }
+  #dessin:not(.fixe) > .pluie { animation: pluie 2.6s linear infinite; } #dessin:not(.fixe) > #chute-b.pluie { animation-duration: 3.4s; }
+  #dessin.pause > svg { animation-play-state: paused !important; }
+  .alerte.gel .signe svg { animation: tourne 24s linear infinite; } .alerte.chaud .signe svg { animation: tourne 30s linear infinite; } .alerte.vent .signe svg { animation: souffle 2.4s ease-in-out infinite alternate; }
+}
+@keyframes derive { from { transform: translate3d(-9px, 0, 0); } to { transform: translate3d(13px, 0, 0); } }
+@keyframes tourne { to { transform: rotate(360deg); } }
+@keyframes scintille { from { opacity: 1; } to { opacity: 0.3; } }
+@keyframes flocons { 25% { transform: translate3d(7px, 93px, 0); } 75% { transform: translate3d(-7px, 279px, 0); } to { transform: translate3d(0, 372px, 0); } }
+@keyframes pluie { to { transform: translate3d(0, 372px, 0); } }
+@keyframes souffle { from { transform: translateX(-3px); } to { transform: translateX(3px); } }
+/* Alertes météo */
+.alerte.gel { --a: #2577a8; background: #d8eefa; border: 2px solid #7fc0e2; } .alerte.chaud { --a: #d2541b; background: #ffe3cc; border: 2px solid #f5a56b; }
+.alerte.vent { --a: #4b6b7c; background: #e2ebf0; border: 2px solid #9db7c4; } .alerte.pot { --a: #b25a2b; background: #fbe7d6; border: 2px solid #e0a783; }
+.alerte:is(.gel, .chaud, .vent, .pot) { display: flex; align-items: center; gap: 14px; color: #1d3227; } .alerte:is(.gel, .chaud, .vent, .pot) > div { flex: 1; min-width: 0; } .alerte .signe + div > strong { font: 600 20px/1.2 Fredoka, sans-serif; color: var(--a); }
+.signe { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--a); color: #fff; }
+.signe svg { width: 34px; height: 34px; } .signe svg, .alerte-haut svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.alerte-haut { --a: #2577a8; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 5px 14px 5px 10px; border-radius: 24px; border: 2px solid #fff; background: var(--a); color: #fff; font: 600 17px/1.1 Fredoka, sans-serif; text-align: left; }
+.alerte-haut.chaud { --a: #c94f19; } .alerte-haut.vent { --a: #4b6b7c; } .alerte-haut.pot { --a: #a65226; } .alerte-haut[hidden] { display: none; }
+.alerte-haut svg { flex: none; width: 26px; height: 26px; } .alerte-haut small { display: block; font: 700 12px/1.3 Nunito, sans-serif; }
+@media (prefers-color-scheme: dark) { .alerte.gel { background: #143a50; } .alerte.chaud { background: #53280f; } .alerte.vent { background: #26363f; } .alerte.pot { background: #472a18; } .alerte:is(.gel, .chaud, .vent, .pot) { color: #eef5ee; } .alerte .signe + div > strong { color: #fff; } }

@@ -6,7 +6,7 @@ import {
   groupes, historique, jardin, etapeArbre, moisArbre, dateSelonVariete, TYPES, varieteArbre, periode, nomArbre, nouveauJardin, position, premiersFruits, prochainSoin, refArbre, rythmeEau, redessiner, reperes, stade, surTerre, taches, voisins, versIso, versNumero, xy,
 } from './potager.js';
 import { mix, saisonDe, theme } from './saison.js';
-import { dansLAir, dessiner, leCiel } from './scene.js';
+import { CHUTE, dansLAir, dessiner, leCiel } from './scene.js';
 import { mascotte } from './mascotte.js';
 import { charger, enregistrer, exporter, garderMeteo, importer, lireMeteo } from './stockage.js';
 import { alertes, archives, arrosage, chercherLieu, ciel, feuVert, gelees, nuit, previsions, resume } from './meteo.js';
@@ -104,12 +104,32 @@ async function majMeteo(force) {
 
 // --- Accueil
 
+const SAISONS = { hiver: 'Hiver', printemps: 'Printemps', ete: 'Été', automne: 'Automne' };
 function fenetre() {
   const d = new Date(versIso(auj) + 'T00:00:00Z');
   const mois = Array.from({ length: 13 }, (_, i) => Math.round(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 2 + i, 1) / 86400000));
   return { mois, de: mois[0], a: mois[12] };
 }
 const sombre = matchMedia('(prefers-color-scheme: dark)');
+
+/** Ciel et chute : chaque calque est une image que le téléphone déplace sans la redessiner. On n'y retouche que si le temps change. */
+function cielAnime(c, air, cercle, cle) {
+  const d = $('#dessin');
+  $('#rond').setAttribute('fill', cercle);
+  if (d.dataset.cle === cle) return;
+  d.dataset.cle = cle;
+  const dessin = (l) => (l ?? []).map(trace).join('');
+  $('#ciel-fixe').innerHTML = dessin(c?.fixe);
+  for (const k of ['a', 'b']) {
+    $(`#ciel-${k}`).innerHTML = dessin(c?.[k]);
+    $(`#ciel-${k}`).setAttribute('class', c?.[k].length ? c.mouvement : 'vide');
+    const x = dessin(air[k]);
+    $(`#chute-${k}`).innerHTML = x && `<g>${x}</g><g transform="translate(0 ${CHUTE})">${x}</g>`;
+    $(`#chute-${k}`).setAttribute('class', `chute ${air.chute || 'vide'}`);
+  }
+}
+/** Le ciel s'arrête dès qu'il n'est plus à l'écran, pour ménager la batterie. */
+const veille = new IntersectionObserver((l) => l.forEach((e) => e.target.classList.toggle('pause', !e.isIntersecting)));
 
 function majTemps() {
   const t = position(vu);
@@ -127,14 +147,17 @@ function majTemps() {
   });
   // aujourd'hui, le ciel est celui qu'annonce la météo ; les autres jours, celui de la saison
   const m0 = vu === auj ? mesures() : null, genre = m0 ? ciel(m0.code)[2] : null, noir = m0 && nuit(meteo.previsions, Date.now());
-  const blanc = m0 && ['hiver', 'automne'].includes(saisonDe(t)) ? genre === 'neige' || m0.jours[m0.i].min <= 0 : null;
-  $('#dessin').innerHTML = `<circle cx="195" cy="222" r="180" fill="${noir ? '#22384f' : th.cercle}"/>${m0 ? leCiel(genre, noir).map(trace).join('') : ''}<g transform="translate(0 -12)">${dessiner(t, ici().terre.map(xy), plants, ici().bacs, blanc).map(trace).join('')}${dansLAir(t, genre).map(trace).join('')}</g>`;
+  const froid = m0?.jours[m0.i].min <= 0;
+  const sol = m0 && ['hiver', 'automne'].includes(saisonDe(t)) ? (genre === 'neige' ? 'neige' : froid ? 'givre' : saisonDe(t) === 'hiver' ? 'nu' : null) : null;
+  $('#jardin').innerHTML = `<g transform="translate(0 -12)">${dessiner(t, ici().terre.map(xy), plants, ici().bacs, sol).map(trace).join('')}</g>`;
+  cielAnime(m0 && leCiel(genre, noir, [1, 2].includes(m0.code)), dansLAir(t, genre), noir ? '#22384f' : th.cercle, `${genre}|${noir}|${m0?.code}|${saisonDe(t)}`);
   const ecart = vu - auj;
   const n = Math.abs(ecart);
   const temps = n < 14 ? pluriel(n, 'jour') : n < 60 ? `${Math.round(n / 7)} semaines` : `${Math.round(n / 30.4)} mois`;
   const quand = !ecart ? "Aujourd'hui" : (ecart > 0 ? 'Dans ' : 'Il y a ') + temps;
-  $('#date').innerHTML = `${enClair(versIso(vu))}<small>${quand}</small>`;
+  $('#date').innerHTML = `${enClair(versIso(vu))}<small>${quand} · ${SAISONS[saisonDe(t)]}</small>`;
   $('#retour').hidden = !ecart;
+  if ($('#alerte-haut')) $('#alerte-haut').hidden = Boolean(ecart);
   const { de, a } = fenetre();
   $('.curseur').style.left = `${((vu - de) / (a - de)) * 100}%`;
   $('#temps').setAttribute('aria-valuetext', `${enClair(versIso(vu), true)}, ${quand}`);
@@ -152,7 +175,6 @@ function frise() {
     if (bandes.at(-1)?.s === s) bandes.at(-1).n++;
     else bandes.push({ s, n: 1 });
   }
-  const NOMS = { hiver: 'Hiver', printemps: 'Printemps', ete: 'Été', automne: 'Automne' };
   const g = groupes(potager, de, a, auj);
   const mot = (type, e) => `${e.n} ${type === 0 ? (e.plant ? 'à planter' : 'à semer') : type === 1 ? 'en terre' : 'à récolter'}`;
   const debut = versIso(de).slice(0, 4), fin = versIso(a - 1).slice(0, 4);
@@ -162,7 +184,7 @@ function frise() {
     <div class="entete"><h2>L'année au potager</h2><strong class="petit">${debut === fin ? debut : `${debut} – ${fin}`}</strong></div>
     <div class="frise">
       <div class="mois">${mois.slice(0, 12).map((m, i) => `<div style="width:${pc(mois[i + 1] - m)}%">${MOIS[+versIso(m).slice(5, 7) - 1][0].toUpperCase()}</div>`).join('')}</div>
-      <div class="saisons">${bandes.map((b) => `<div class="${b.s}" style="width:${pc(b.n)}%">${b.n > 60 ? NOMS[b.s] : ''}</div>`).join('')}</div>
+      <div class="saisons">${bandes.map((b) => `<div class="${b.s}" style="width:${pc(b.n)}%">${b.n > 60 ? SAISONS[b.s] : ''}</div>`).join('')}</div>
       <div class="evts">${g.map((l, type) => (tri === null || tri === type ? l : []).map((e) => `<div class="t${type}" style="left:${pc(e.de - de)}%;width:calc(${pc(e.a - e.de)}% - 2px);top:${type * 25}px">${mot(type, e)}</div>`).join('')).join('') || '<p class="petit">Tes semis et récoltes apparaîtront ici.</p>'}</div>
       <input type="range" id="temps" min="${de}" max="${a - 1}" step="1" value="${vu}" aria-label="Avancer ou reculer dans l'année" />
       <div class="curseur"></div>
@@ -207,6 +229,12 @@ function ficheMeteo() {
     <p class="petit">Les gelées sont les dates médianes des dix dernières années. Données <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, CC BY 4.0.</p>`);
 }
 
+const SIGNES = {
+  gel: 'M12 2v20M3.300 7l17.400 10M20.700 7L3.300 17M9.500 3.500L12 6l2.500-2.500M9.500 20.500L12 18l2.500 2.500M3.200 10.500l3.400-.9-.9-3.400M20.800 13.500l-3.400.9.9 3.400M18.300 6.200l-.9 3.400 3.400.9M5.700 17.800l.9-3.400-3.400-.9',
+  chaud: SVG.soleil,
+  vent: 'M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h7a2.500 2.500 0 1 1-2.500 2.500',
+  pot: 'M5 9h14l-2 11H7zM4 6h16v3H4z',
+};
 const caseSoin = { semer: 'fait', recolter: 'recolte', taille: 'soin', recolte: 'soin', eau: 'soin' };
 function carteTache({ id, type, ordre, pas }) {
   let titre, info;
@@ -243,7 +271,7 @@ function accueil() {
   const al = m ? alertes(m, [...new Set(enTerre.map((p) => espece(p.espece)).filter((e) => e.gelif).map((e) => e.pluriel.toLowerCase()))]) : [];
   // un pot sèche vite : le bilan d'eau de la pleine terre ne vaut pas pour lui
   const chaud = m?.jours[m.i].max;
-  if (enPot.length && chaud >= 25) al.push(['Pense à tes pots', `${Math.round(chaud)}° aujourd'hui : touche la terre, et arrose si elle est sèche.`]);
+  if (enPot.length && chaud >= 25) al.push(['Pense à tes pots', `${Math.round(chaud)}° aujourd'hui : touche la terre, et arrose si elle est sèche.`, 'pot', `${Math.round(chaud)}° aujourd'hui`]);
   // d'abord les plantes de l'utilisateur, puis les plus courantes
   const connues = new Set([...potager.favoris, ...[...potager.graines.filter((s) => s.stock !== 'vide'), ...potager.plantations].map((x) => x.espece)]);
   const possibles = aSemer(moisActuel()).filter((e) => e.cat !== 'arbre');
@@ -255,14 +283,14 @@ function accueil() {
         ? `<strong>On commence par ton potager ?</strong><p>Où est-ce que tu cultives ?</p><button class="btn" data-act="dessiner">En pleine terre</button> <button class="btn" data-act="commencer-balcon">Sur un balcon</button>`
         : `<strong>En ${MOIS[moisActuel() - 1]}</strong><p>${idees.length ? `Tu peux semer ou planter : ${idees.join(', ')}.` : 'Rien à semer parmi les plantes que je connais.'}</p>${possibles.length > idees.length ? `<button class="btn" data-act="voir-mois">Voir les ${possibles.length} plantes du mois</button>` : ''}`}</div></div>`;
   return `<section class="scene">
-      <svg id="dessin" viewBox="0 0 390 372" role="img" aria-label="Vue de ton potager"></svg>
+      <div id="dessin" role="img" aria-label="Vue de ton potager"${potager.reglages.anime ? '' : ' class="fixe"'}><svg viewBox="0 0 390 372"><circle id="rond" cx="195" cy="222" r="180"/><g id="ciel-fixe"></g></svg><svg id="ciel-a" viewBox="0 0 390 372"></svg><svg id="ciel-b" viewBox="0 0 390 372"></svg><svg id="jardin" viewBox="0 0 390 372"></svg><svg id="chute-a" viewBox="0 0 390 744"></svg><svg id="chute-b" viewBox="0 0 390 744"></svg></div>
       <div class="haut"><h1>Binette</h1><div class="ligne">${badgeMeteo(m)}<div class="pile"><button class="aide" data-act="onglet" data-id="reglages" aria-label="Réglages">${icone(SVG.reglages)}</button><button class="aide" data-act="tuto" aria-label="Revoir la visite guidée">?</button></div></div></div>
-      <div class="date"><div class="pastille" id="date"></div><button class="btn" id="retour" data-act="retour" hidden>Aujourd'hui</button></div>
+      <div class="date"><div class="pastille" id="date"></div><button class="btn" id="retour" data-act="retour" hidden>Aujourd'hui</button>${al.length ? `<button class="alerte-haut ${al[0][2]}" id="alerte-haut" data-act="voir-alerte">${icone(SIGNES[al[0][2]])}<span>${al[0][0]}${al.length > 1 ? ` +${al.length - 1}` : ''}<small>${al[0][3]}</small></span></button>` : ''}</div>
     </section>
     ${frise()}
     <section class="bloc" id="afaire">
       ${installation()}
-      ${al.map(([t, x]) => `<div class="carte alerte"><strong>${t}</strong><div>${x}</div></div>`).join('')}
+      ${al.map(([t, x, k]) => `<div class="carte alerte ${k}" role="status"><span class="signe">${icone(SIGNES[k])}</span><div><strong>${t}</strong><div>${x}</div></div></div>`).join('')}
       ${sauvegardeDue(potager, auj) ? `<div class="carte alerte sauve"><strong>Pense à sauvegarder ton potager</strong><div>${potager.sauveLe ? `Ta dernière sauvegarde date du ${enClair(potager.sauveLe, true)}.` : 'Tes données ne sont que sur ce téléphone.'} Enregistre le fichier dans iCloud Drive ou Fichiers.</div><div class="actions"><button class="btn fort" data-act="exporter">Sauvegarder</button><button class="btn clair" data-act="plus-tard">Plus tard</button></div></div>` : ''}
       <h2>À faire</h2>
       ${cartes.join('') || `<p class="petit">${vide ? 'Rien pour le moment.' : 'Rien à faire cette semaine.'}</p>`}
@@ -844,6 +872,7 @@ const pageReglages = () => `<header class="titre-page"><h1>Réglages</h1><p>Tes 
       <form id="ville" class="ligne"><input name="nom" type="search" placeholder="Nom de la ville" aria-label="Nom de la ville" maxlength="80" /><button class="btn fort">Chercher</button></form>
       <div id="lieux"></div>${potager.lieu ? '<button class="btn clair" data-act="oublier-lieu">Ne plus utiliser la météo</button>' : ''}</div>
     <div class="carte"><h2>Ce que j'utilise</h2><p class="petit">Masque ce qui ne te sert pas. Rien n'est effacé.</p><label class="coche"><input type="checkbox" id="verger"${potager.reglages.verger ? ' checked' : ''} /> Mon verger</label><label class="coche"><input type="checkbox" id="avec-graines"${potager.reglages.graines ? ' checked' : ''} /> Mes graines</label><label class="coche"><input type="checkbox" id="avec-godets"${potager.reglages.godets ? ' checked' : ''} /> Mes semis en godets</label></div>
+    <div class="carte"><h2>Accueil</h2><label class="coche"><input type="checkbox" id="anime"${potager.reglages.anime ? ' checked' : ''} /> Animer le ciel et la météo</label></div>
     <div class="carte"><h2>Visite guidée</h2><button class="btn clair" data-act="tuto">Revoir la visite</button></div>
     <div class="carte"><h2>Une idée, un souci ?</h2><button class="btn clair" data-act="onglet" data-id="idees">Proposer une idée</button></div>
     <div class="carte"><h2>Astuces</h2><label class="coche"><input type="checkbox" id="astuces"${potager.reglages.astuces ? ' checked' : ''} /> Me proposer des semis échelonnés</label></div>
@@ -892,6 +921,8 @@ function afficher() {
     : `<button class="plus" data-act="plus" aria-label="Ajouter">${icone('M12 5v14M5 12h14')}</button>`)).join('');
   gestes();
   gesteGodets();
+  veille.disconnect();
+  if ($('#dessin')) veille.observe($('#dessin'));
   centrer($('#page'));
   majTemps();
 }
@@ -1321,6 +1352,7 @@ const ACTIONS = {
     if (sauver(mettre('plantations', q), gene ? `Noté. Attention, la place est prévue ensuite pour : ${nomDe(gene)}.` : 'C’est noté !')) fiche(trouver(id));
   },
   'tri-frise': ({ id }) => { triFrise = id; const garde = vu; afficher(); vu = garde; $('#temps').value = vu; majTemps(); },
+  'voir-alerte': () => $('.alerte').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }),
   'plus-tard': () => sauver({ ...potager, rappelLe: versIso(auj + 7) }, 'Je t’en reparle dans une semaine.'),
   'vers-godets': () => { feuille.close(); verrouiller(); aller('godets'); if (!potager.plaques.length) formPlaque(); },
   plaque: ({ id }) => formPlaque(id && trouver(id, 'plaques')),
@@ -1442,7 +1474,7 @@ document.addEventListener('submit', (ev) => { ev.preventDefault(); FORMULAIRES[e
 document.addEventListener('change', async (ev) => {
   const c = ev.target;
   if (c.name === 'bac') { plan.bac = c.value; afficher(); }
-  const cle = { verger: 'verger', 'avec-graines': 'graines', 'avec-godets': 'godets', rappel: 'rappel' }[c.id];
+  const cle = { verger: 'verger', 'avec-graines': 'graines', 'avec-godets': 'godets', rappel: 'rappel', anime: 'anime' }[c.id];
   if (cle) sauver({ ...potager, reglages: { ...potager.reglages, [cle]: c.checked } });
   if (c.name === 'outil') { plan.espece = c.value; plan.variete = ''; }
   if (c.id === 'pas') sauver({ ...potager, jardins: potager.jardins.map((j) => (j.id === potager.actif ? { ...j, pas: Number(c.value) } : j)) });

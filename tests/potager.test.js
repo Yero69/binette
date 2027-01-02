@@ -306,7 +306,7 @@ test('version 4 : rien ne se perd, les nouveautés partent de zéro', () => {
   assert.equal(ignorees, 0);
   assert.deepEqual(p.plantations, v4.plantations);
   assert.deepEqual(p.graines, [{ ...v4.graines[0], annee: null, place: null }]);
-  assert.deepEqual(p.reglages, { astuces: false, tutoVu: true, verger: true, graines: true, godets: true, rappel: true, prevoir: '' });
+  assert.deepEqual(p.reglages, { astuces: false, tutoVu: true, verger: true, graines: true, godets: true, rappel: true, anime: true, prevoir: '' });
   assert.deepEqual(lireSauvegarde(p), { potager: p, ignorees: 0 });
 });
 test('balcon : pots sans chevauchement, culture dans un seul pot, déplacement avec ce qui y pousse', () => {

@@ -3,12 +3,12 @@
 // Liste écrite par « npm run version-app », à lancer après toute modification de l'app.
 const FICHIERS = {
   './': '1c920c49da01',
-  'style.css': '84d31f71dede',
+  'style.css': '87b66bd2b396',
   'manifest.webmanifest': 'd1aa90d6e2ec',
   'icons/icone.svg': '2cd92ce7169a',
   'icons/icone-180.png': '1a72143ac017',
   'icons/icone-192.png': 'ac572253d9d1',
-  'js/app.js': '46de99abd152',
+  'js/app.js': '513591c65db5',
   'js/arbres.js': '8020640fd5cf',
   'js/base.js': '916c15024f0e',
   'js/especes.js': 'a2fa3e902bf7',
@@ -17,11 +17,11 @@ const FICHIERS = {
   'js/legumes-base.js': 'fb2a2a87be53',
   'js/legumes.js': 'e73644d9de47',
   'js/mascotte.js': 'fa6595da1e2a',
-  'js/meteo.js': '759931ac51dd',
+  'js/meteo.js': '37a331d0ae76',
   'js/plan.js': 'ab0473289794',
-  'js/potager.js': '02163facd21f',
+  'js/potager.js': 'a1e9f04163e7',
   'js/saison.js': '4def103fbf3f',
-  'js/scene.js': 'ecf293f5ecc1',
+  'js/scene.js': 'f7469a09dafa',
   'js/stockage.js': 'e56c4228136f',
   'js/tuto.js': '2ebe46e358d6',
   'js/varietes.js': '07e5b1202f9a',
@@ -31,7 +31,7 @@ const FICHIERS = {
   'fonts/nunito-latin-700-normal.woff2': 'af0df1cba979',
   'fonts/nunito-latin-800-normal.woff2': '3393d4ba18b9',
 };
-const CACHE = 'binette-a6ea705cb69b';
+const CACHE = 'binette-f643324db9f0';
 
 const empreinte = async (r) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await r.arrayBuffer()))].slice(0, 6).map((n) => n.toString(16).padStart(2, '0')).join('');
 

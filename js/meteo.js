@@ -45,18 +45,18 @@ export function resume(j, auj) {
   return { temp: j.current?.temperature_2m ?? null, code: j.current?.weather_code ?? jours[i].code, sol: sol.length ? sol.reduce((a, b) => a + b) / sol.length : null, jours, i };
 }
 
-/** Alertes des trois prochains jours. sensibles : noms des cultures en place qui craignent le gel. */
+/** Alertes des trois prochains jours : [titre, conseil, genre, résumé]. sensibles : noms des cultures en place qui craignent le gel. */
 export function alertes(m, sensibles) {
   const l = [];
   const quand = (k) => ["aujourd'hui", 'demain', 'après-demain'][k];
   const trois = m.jours.slice(m.i, m.i + 3);
   const premier = (test) => trois.findIndex(test);
   let k = premier((j) => j.min !== null && j.min <= 0);
-  if (k >= 0) l.push(['Gel', `${Math.round(trois[k].min)}° attendu ${quand(k)}.${sensibles.length ? ` Protège : ${sensibles.join(', ')}.` : ''}`]);
+  if (k >= 0) l.push(['Gel', `${Math.round(trois[k].min)}° attendu ${quand(k)}.${sensibles.length ? ` Protège : ${sensibles.join(', ')}.` : ''}`, 'gel', `${Math.round(trois[k].min)}° ${quand(k)}`]);
   k = premier((j) => j.max !== null && j.max >= 32);
-  if (k >= 0) l.push(['Forte chaleur', `${Math.round(trois[k].max)}° ${quand(k)}. Arrose le soir, au pied.`]);
+  if (k >= 0) l.push(['Forte chaleur', `${Math.round(trois[k].max)}° ${quand(k)}. Arrose le soir, au pied.`, 'chaud', `${Math.round(trois[k].max)}° ${quand(k)}`]);
   k = premier((j) => j.vent >= 70);
-  if (k >= 0) l.push(['Vent fort', `Rafales à ${Math.round(trois[k].vent)} km/h ${quand(k)}. Vérifie tes tuteurs.`]);
+  if (k >= 0) l.push(['Vent fort', `Rafales à ${Math.round(trois[k].vent)} km/h ${quand(k)}. Vérifie tes tuteurs.`, 'vent', `${Math.round(trois[k].vent)} km/h ${quand(k)}`]);
   return l;
 }
 
