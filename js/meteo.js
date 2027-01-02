@@ -17,13 +17,20 @@ export const previsions = (l) =>
   lire('https://api.open-meteo.com/v1/forecast', {
     latitude: l.lat, longitude: l.lon, timezone: 'auto', past_days: 7, forecast_days: 7,
     current: 'temperature_2m,weather_code', hourly: 'soil_temperature_6cm',
-    daily: 'temperature_2m_min,temperature_2m_max,precipitation_sum,wind_gusts_10m_max,et0_fao_evapotranspiration,weather_code',
+    daily: 'temperature_2m_min,temperature_2m_max,precipitation_sum,wind_gusts_10m_max,et0_fao_evapotranspiration,weather_code,sunrise,sunset',
   });
 export const archives = (l, annee) =>
   lire('https://archive-api.open-meteo.com/v1/archive', { latitude: l.lat, longitude: l.lon, timezone: 'auto', start_date: `${annee - 10}-01-01`, end_date: `${annee - 1}-12-31`, daily: 'temperature_2m_min' });
 
 const CIEL = [[0, 'Ciel clair', 'soleil'], [2, 'Peu nuageux', 'soleil'], [3, 'Couvert', 'nuage'], [48, 'Brouillard', 'nuage'], [67, 'Pluie', 'pluie'], [77, 'Neige', 'neige'], [82, 'Averses', 'pluie'], [86, 'Neige', 'neige'], [99, 'Orage', 'pluie']];
 export const ciel = (code) => CIEL.find(([n]) => code <= n) ?? CIEL[2];
+
+/** Fait-il nuit là-bas ? Faux si l'heure du soleil n'est pas connue. */
+export function nuit(j, ms) {
+  const la = new Date(ms + (j?.utc_offset_seconds ?? 0) * 1000).toISOString().slice(0, 16);
+  const i = j?.daily?.time?.indexOf(la.slice(0, 10)) ?? -1, lever = j?.daily?.sunrise?.[i], coucher = j?.daily?.sunset?.[i];
+  return Boolean(lever && coucher) && (la < lever || la >= coucher);
+}
 
 /** Met en forme les prévisions, ou null si elles ne couvrent pas aujourd'hui. */
 export function resume(j, auj) {

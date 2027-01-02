@@ -1,4 +1,5 @@
 // Calculs sur le potager, sans affichage ni stockage. Les dates sont des textes « AAAA-MM-JJ ».
+import { COLS_PLAQUE, ETATS, LIGNES_PLAQUE, aRepiquer } from './godets.js';
 import { ARBRES, BONS, EN_POT, ESPECES, ETUDES, MAUVAIS, ROTATION, definirPerso, espece, infoVariete, simple, toutes } from './especes.js';
 
 export const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -74,7 +75,7 @@ export function oterBac(g, id) {
 export const jardin = (g, id = g.actif) => g.jardins.find((j) => j.id === id);
 
 export const potagerVide = () => ({
-  version: 5,
+  version: 6,
   jardins: [nouveauJardin('j1', 'Mon potager')],
   actif: 'j1',
   plantations: [],
@@ -82,10 +83,14 @@ export const potagerVide = () => ({
   favoris: [],
   graines: [],
   etageres: [],
+  plaques: [],
+  godets: [],
   arbres: [],
   lieu: null,
   arroseLe: null,
-  reglages: { astuces: true, tutoVu: false, verger: true, graines: true, prevoir: '' },
+  sauveLe: null,
+  rappelLe: null,
+  reglages: { astuces: true, tutoVu: false, verger: true, graines: true, godets: true, rappel: true, prevoir: '' },
 });
 
 const croise = (a, b, marge = 0) => a.jardin === b.jardin && a.x < b.x + b.w + marge && b.x < a.x + a.w + marge && a.y < b.y + b.h + marge && b.y < a.y + a.h + marge;
@@ -142,7 +147,19 @@ export function reperes(p, auj) {
   const debut = p.fait ? versNumero(p.date) : Math.max(versNumero(p.date), auj);
   const d = duree(p);
   const [pret, tard] = selonVariete(p, debut, d) ?? (d ? [debut + d[0], debut + d[1]] : [null, null]);
-  return { debut, pret, tard, fin: p.recolteLe ? versNumero(p.recolteLe) : null };
+  const r = { debut, pret, tard, fin: p.recolteLe ? versNumero(p.recolteLe) : null, releve: null };
+  // stade noté par l'utilisateur : le temps qui reste est compté à partir de ce jour-là
+  const n = p.fait && p.releve && pret ? versNumero(p.releve.date) : null;
+  if (n === null || n < debut) return r;
+  const part = PARTS[p.releve.etape], suite = n + Math.round((1 - part) * (pret - debut));
+  return { ...r, pret: suite, tard: suite + tard - pret, releve: { n, part } };
+}
+/** Part de la croissance, de 0 à 1, pour chaque étape notée à la main. */
+export const PARTS = [0.05, 0.15, 0.5, 0.85, 1];
+/** Part de la croissance atteinte au jour n. */
+function part({ debut, pret, releve: k }, n) {
+  const v = !k ? (n - debut) / (pret - debut) : n < k.n ? (k.part * (n - debut)) / (k.n - debut) : pret === k.n ? 1 : k.part + ((1 - k.part) * (n - k.n)) / (pret - k.n);
+  return Math.max(0, Math.min(1, v));
 }
 const moisJour = (n) => +versIso(n).slice(5, 7);
 /**
@@ -176,7 +193,7 @@ export function croissance(p, n, auj) {
   if (n < r.debut || (r.fin !== null && n >= r.fin)) return null;
   if (!r.pret) return 0.5; // durée inconnue : taille moyenne, sans prétendre à une date
   if (r.fin === null && n > Math.max(r.tard + 30, auj)) return null;
-  return Math.min(1, (n - r.debut) / (r.pret - r.debut));
+  return part(r, n);
 }
 
 /** Avancement au jour auj : part de 0 à 1, étape, jours restants. null si la durée est inconnue ou la culture pas commencée. */
@@ -184,8 +201,8 @@ export const ETAPES = ['Semis', 'Levée', 'Croissance', 'Mature', 'À récolter'
 export function avancement(p, auj) {
   const r = reperes(p, auj);
   if (!p.fait || p.recolteLe || !r.pret) return null;
-  const part = Math.max(0, Math.min(1, (auj - r.debut) / (r.pret - r.debut)));
-  return { part, etape: part >= 1 ? 4 : part >= 0.8 ? 3 : part >= 0.35 ? 2 : part >= 0.1 ? 1 : 0, reste: Math.max(0, r.pret - auj) };
+  const k = part(r, auj);
+  return { part: k, etape: k >= 1 ? 4 : k >= 0.8 ? 3 : k >= 0.35 ? 2 : k >= 0.1 ? 1 : 0, reste: Math.max(0, r.pret - auj) };
 }
 
 export function stade(p, auj) {
@@ -249,6 +266,29 @@ export function voisins(id) {
 }
 
 /** À faire : semis des sept prochains jours ou en retard, récoltes prêtes, soins du verger ce mois-ci. */
+/** Une récolte notée dans la semaine : inutile de la redemander chaque jour. */
+const recentes = (p, auj) => (p.recoltes ?? []).some((x) => versNumero(x.date) + 7 > auj);
+/** Carnet de récoltes : [[année, [[espèce, [[quantité, unité]…], nombre de récoltes]…]]…], la plus récente d'abord. */
+export function carnet(potager) {
+  const ans = new Map();
+  for (const p of potager.plantations)
+    for (const x of p.recoltes ?? []) {
+      const a = x.date.slice(0, 4);
+      if (!ans.has(a)) ans.set(a, new Map());
+      const m = ans.get(a);
+      if (!m.has(p.espece)) m.set(p.espece, { n: 0, sommes: new Map() });
+      const e = m.get(p.espece), u = x.u === 'g' ? 'kg' : x.u;
+      e.n++;
+      if (x.n !== null) e.sommes.set(u, (e.sommes.get(u) ?? 0) + (x.u === 'g' ? x.n / 1000 : x.n));
+    }
+  return [...ans].sort((a, b) => b[0] - a[0]).map(([a, m]) => [a, [...m].map(([id, e]) => [id, [...e.sommes].map(([u, n]) => [Math.round(n * 1000) / 1000, u]), e.n])]);
+}
+export const UNITES = ['kg', 'g', 'pièces', 'bottes'];
+
+/** Faut-il proposer une sauvegarde ? Après deux semaines, ou dès qu'il y a quelque chose à perdre. */
+export const sauvegardeDue = (g, auj) =>
+  g.reglages.rappel && (g.rappelLe ? versNumero(g.rappelLe) <= auj : g.plantations.length + g.graines.length + g.arbres.length + g.godets.length >= 3);
+
 export function taches(potager, auj) {
   const l = [];
   for (const p of potager.plantations) {
@@ -256,10 +296,16 @@ export function taches(potager, auj) {
     const n = versNumero(p.date);
     const pret = reperes(p, auj).pret;
     if (!p.fait && n <= auj + 7) l.push({ id: p.id, type: 'semer', ordre: n });
-    else if (p.fait && pret && pret <= auj) l.push({ id: p.id, type: 'recolter', ordre: pret });
+    else if (p.fait && pret && pret <= auj && !recentes(p, auj)) l.push({ id: p.id, type: 'recolter', ordre: pret });
   }
-  l.sort((a, b) => a.ordre - b.ordre);
   const [annee, mois] = versIso(auj).split('-').map(Number);
+  if (potager.reglages.godets)
+    for (const g of potager.godets) {
+      const n = versNumero(g.date);
+      if (!g.fait && n <= auj + 7) l.push({ id: g.id, type: 'godets', ordre: n });
+      else if (aRepiquer(g, mois)) l.push({ id: g.id, type: 'repiquer', ordre: auj });
+    }
+  l.sort((a, b) => a.ordre - b.ordre);
   for (const a of potager.arbres) {
     for (const soin of ['taille', 'recolte']) if (aFaire(a, soin, annee, mois) && !faitEn(a, soin, annee, mois)) l.push({ id: a.id, type: soin, ordre: auj });
     const pas = rythmeEau(a, annee, mois);
@@ -436,7 +482,9 @@ export function lireSauvegarde(brut) {
   if (brut?.version === 3) brut = depuisV3(brut);
   // Cinquième version : étagères, favoris, années limites et balcons. Les champs absents prennent leur valeur de départ.
   if (brut?.version === 4) brut = { ...brut, version: 5 };
-  if (brut?.version !== 5 || !Array.isArray(brut.plantations) || !Array.isArray(brut.jardins)) throw new Error('Ce fichier n’est pas une sauvegarde Binette.');
+  // Sixième version : godets, récoltes notées, stade corrigé et rappel de sauvegarde.
+  if (brut?.version === 5) brut = { ...brut, version: 6 };
+  if (brut?.version !== 6 || !Array.isArray(brut.plantations) || !Array.isArray(brut.jardins)) throw new Error('Ce fichier n’est pas une sauvegarde Binette.');
   const g = potagerVide();
   let ignorees = 0;
   const vus = new Set();
@@ -473,6 +521,11 @@ export function lireSauvegarde(brut) {
     return {
       id: p.id, jardin: j.id, espece: p.espece, variete: texte(p.variete), x: p.x, y: p.y, w: p.w, h: p.h, mode: p.mode, date: p.date, fait: p.fait === true,
       duree: entier(p.duree, 1, 730) ? p.duree : null, recolteLe: dateValide(p.recolteLe) ? p.recolteLe : null,
+      // facultatifs : gardés seulement s'ils existent
+      ...(dateValide(p.godet) ? { godet: p.godet } : {}),
+      ...(texte(p.note, 300) ? { note: texte(p.note, 300) } : {}),
+      ...(dateValide(p.releve?.date) && entier(p.releve.etape, 0, 4) ? { releve: { date: p.releve.date, etape: p.releve.etape } } : {}),
+      ...(Array.isArray(p.recoltes) && p.recoltes.length ? { recoltes: p.recoltes.filter((x) => dateValide(x?.date)).map((x) => ({ date: x.date, n: Number.isFinite(x.n) && x.n > 0 && x.n < 1e6 ? x.n : null, u: UNITES.includes(x.u) ? x.u : 'kg' })) } : {}),
     };
   });
   g.favoris = [...new Set((Array.isArray(brut.favoris) ? brut.favoris : []).filter((id) => connues.has(id)))];
@@ -483,6 +536,16 @@ export function lireSauvegarde(brut) {
   });
   const placer = (p) => { const e = g.etageres.find((x) => x.id === p?.etagere); return e && entier(p.n, 0, e.cols * e.lignes - 1) ? { etagere: e.id, n: p.n } : null; };
   g.graines = garder(brut.graines, (s) => (connues.has(s.espece) && ['ok', 'peu', 'vide', 'achat'].includes(s.stock) ? { id: s.id, espece: s.espece, variete: texte(s.variete), stock: s.stock, annee: entier(s.annee, 1990, 2200) ? s.annee : null, place: placer(s.place) } : null));
+  g.plaques = garder(brut.plaques ?? [], (p) => (entier(p.cols, 1, COLS_PLAQUE) && entier(p.lignes, 1, LIGNES_PLAQUE) ? { id: p.id, nom: texte(p.nom, 40) || 'Plaque', cols: p.cols, lignes: p.lignes, lieu: texte(p.lieu) } : null));
+  const pris = new Set();
+  g.godets = garder(brut.godets ?? [], (l) => {
+    const p = g.plaques.find((x) => x.id === l.plaque);
+    if (!p || !connues.has(l.espece) || !dateValide(l.date)) return null;
+    const dedans = Object.entries(l.cases && typeof l.cases === 'object' ? l.cases : {}).filter(([n, e]) => /^\d+$/.test(n) && Number(n) < p.cols * p.lignes && ETATS.includes(e) && !pris.has(`${p.id}|${Number(n)}`));
+    if (!dedans.length) return null;
+    for (const [n] of dedans) pris.add(`${p.id}|${Number(n)}`);
+    return { id: l.id, plaque: p.id, espece: l.espece, variete: texte(l.variete), date: l.date, fait: l.fait === true, cases: Object.fromEntries(dedans.map(([n, e]) => [Number(n), l.fait === true ? e : 'seme'])) };
+  });
   g.arbres = garder(brut.arbres, (a) =>
     ARBRES.some((x) => x.id === a.espece)
       ? { id: a.id, espece: a.espece, nom: texte(a.nom), variete: texte(a.variete), plante: planteValide(a.plante) ? a.plante : null, ne: entier(a.ne, 1500, 2200) ? a.ne : null, lieu: texte(a.lieu),
@@ -492,7 +555,9 @@ export function lireSauvegarde(brut) {
   const l = brut.lieu;
   if (l && texte(l.nom, 80) && Math.abs(l.lat) <= 90 && Math.abs(l.lon) <= 180) g.lieu = { nom: texte(l.nom, 80), lat: Number(l.lat), lon: Number(l.lon) };
   g.arroseLe = dateValide(brut.arroseLe) ? brut.arroseLe : null;
-  g.reglages = { astuces: brut.reglages?.astuces !== false, tutoVu: brut.reglages?.tutoVu === true, verger: brut.reglages?.verger !== false, graines: brut.reglages?.graines !== false, prevoir: ['favoris', 'toutes'].includes(brut.reglages?.prevoir) ? brut.reglages.prevoir : '' };
+  g.sauveLe = dateValide(brut.sauveLe) ? brut.sauveLe : null;
+  g.rappelLe = dateValide(brut.rappelLe) ? brut.rappelLe : null;
+  g.reglages = { godets: brut.reglages?.godets !== false, rappel: brut.reglages?.rappel !== false, astuces: brut.reglages?.astuces !== false, tutoVu: brut.reglages?.tutoVu === true, verger: brut.reglages?.verger !== false, graines: brut.reglages?.graines !== false, prevoir: ['favoris', 'toutes'].includes(brut.reglages?.prevoir) ? brut.reglages.prevoir : '' };
   return { potager: g, ignorees };
 }
 export { definirPerso, toutes };

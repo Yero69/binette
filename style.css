@@ -270,3 +270,24 @@ optgroup { font-weight: 700; }
 .carte > h2 + .btn { margin-top: 10px; }
 @media (max-width: 350px) { .tache { gap: 8px; } .tache > .legume { width: 40px; height: 41px; } .tache .btn { padding: 8px 12px; font-size: 14px; } }
 .etats .etat { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+
+/* Semis en godets */
+.plaque { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 3px; max-width: calc(var(--cols) * 66px); width: 100%; margin: 0 auto; padding: 8px; border-radius: 14px; background: #3d4a45; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.godet { position: relative; display: block; aspect-ratio: 1; min-width: 0; padding: 7%; border-radius: 22%; background: #56655f; }
+.godet > span { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: #5b3a24; overflow: hidden; }
+.godet .legume { width: 82%; height: 82%; pointer-events: none; }
+.godet.seme > span { background: #d9b383; } .godet.seme .legume { opacity: 0.5; }
+.godet.prevu > span { background: var(--semer); } .godet.prevu .legume { opacity: 0.5; }
+.godet.leve > span { background: var(--terre); }
+.godet b { color: #ffb9a6; font-size: 18px; line-height: 1; }
+.godet[aria-pressed='true'] { background: #fff; box-shadow: 0 0 0 2px var(--fort); }
+.mini-plaque { max-width: calc(var(--cols) * 24px); margin: 12px auto; gap: 2px; padding: 6px; } .mini-plaque .godet { padding: 6%; }
+.choisis.actif { position: sticky; bottom: calc(84px + var(--bas)); z-index: 2; box-shadow: 0 4px 16px #0003; }
+.choisis { padding: 12px 14px; border: 1px solid var(--bord); border-radius: 18px; background: var(--carte); }
+.choisis .actions { margin-top: 8px; } .choisis .btn { padding: 8px 14px; }
+.lot { width: 100%; text-align: left; color: var(--encre); } .lot .etat { display: inline-block; }
+/* Récoltes, stades, sauvegarde */
+.stades { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; margin-top: 12px; } .stades .culture { background: var(--carte); color: var(--encre); } .stades svg { width: 64px; height: 68px; } .stades [aria-pressed='true'] { outline: 3px solid var(--fort); }
+.ruban small { font-weight: 600; font-size: 12px; color: var(--gris); } .annee .puces { margin: 4px -20px 10px; } .annee .ruban { margin-top: 8px; }
+#recolte .btn + .btn { margin-top: 10px; } .sauve .actions { margin-top: 10px; } .scene .haut { align-items: flex-start; } .scene .haut h1 { line-height: 44px; } .scene .haut .ligne { align-items: flex-start; } .pile { display: grid; gap: 8px; }
+.etapes + .btn { display: block; margin: 10px auto 0; }

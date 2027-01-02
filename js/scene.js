@@ -17,14 +17,36 @@ const SOL = [
   [11.7, '#b9b98c'],
   [12, '#e9f0f1'],
 ];
-export function dansLAir(t) {
+/** Ciel du moment : genre est soleil, nuage, pluie ou neige. Dessiné derrière le potager, sauf ce qui tombe (dansLAir). */
+export function leCiel(genre, nuit) {
+  const o = [], rond = (x, y, r, f) => o.push({ d: `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`, f });
+  if (nuit) {
+    for (const [x, y, r] of [[92, 150, 1.8], [128, 104, 2.2], [168, 84, 1.5], [214, 98, 2], [262, 82, 1.6], [318, 138, 2], [60, 190, 1.5], [338, 188, 1.6]]) rond(x, y, r, '#fff6d0');
+    if (genre !== 'pluie' && genre !== 'neige') o.push({ d: 'M272 92a21 21 0 1 0 19 30a17 17 0 1 1 -19 -30Z', f: '#ffe9a8' });
+  } else if (genre === 'soleil') {
+    for (let i = 0; i < 12; i++) { const a = (i * Math.PI) / 6, c = Math.cos(a), s = Math.sin(a); o.push({ d: `M${(276 + 25 * c).toFixed(1)} ${(112 + 25 * s).toFixed(1)}L${(276 + 32 * c).toFixed(1)} ${(112 + 32 * s).toFixed(1)}`, f: 'none', s: '#fff3bf', w: 3.5 }); }
+    rond(276, 112, 19, '#fff3bf');
+  }
+  if (genre !== 'soleil') {
+    const c = nuit ? '#6f8597' : genre === 'nuage' ? '#f4f8fa' : '#d3dee5';
+    for (const [x, y, k] of [[96, 112, 1], [214, 88, 0.85], [300, 132, 0.95]]) o.push({ d: 'M-32 10a13 13 0 0 1 2-26a19 19 0 0 1 36-5a15 15 0 0 1 22 31z', f: c, tr: `translate(${x} ${y}) scale(${k})` });
+  }
+  return o;
+}
+
+export function dansLAir(t, genre = null) {
   const z = saisonDe(t),
     o = [];
   const R = (i, k) => {
     const v = Math.sin(i * 91.7 + k * 47.3) * 43758.5;
     return v - Math.floor(v);
   };
-  if (z === 'hiver')
+  if (genre === 'pluie')
+    for (let i = 0; i < 34; i++) {
+      const x = R(i, 2) * 380 + 5, y = 110 + R(i, 3) * 235;
+      o.push({ d: `M${x.toFixed(1)} ${y.toFixed(1)}l-3 11`, f: 'none', s: '#cfe8f5', w: 2 });
+    }
+  if (genre ? genre === 'neige' : z === 'hiver')
     for (let i = 0; i < 38; i++) {
       const r = 1.4 + R(i, 1) * 2.2;
       o.push({
@@ -209,12 +231,12 @@ export function vignette(dessin, g = 1) {
  * bacs : pots et jardinières d'un balcon, { x, y, w, h, rond } ; null pour un potager en terre.
  * Le plan est recadré et mis à l'échelle pour remplir la pelouse, à droite de la cabane.
  */
-export function dessiner(t, terreCases, plants, bacs = null) {
+export function dessiner(t, terreCases, plants, bacs = null, blanc = null) {
   const o = [];
   const { f, l, rond, boite, feuille, V } = outils(o);
-  const herbe = teinte(SOL, t),
+  const herbe = blanc === false && saisonDe(t) === 'hiver' ? '#9db36c' : teinte(SOL, t), // hiver doux : pas de neige, donc pas de pelouse blanche
     z = saisonDe(t),
-    neige = (z === 'hiver' && t < 1.8) || t >= 11.9,
+    neige = blanc ?? ((z === 'hiver' && t < 1.8) || t >= 11.9),
     terre = neige ? '#a58f80' : '#6b4026';
   const decorJardin = () => {
   boite(0, 0, 11, 8, -1.1, 0.8, '#6b4026', '#6b4026', '#55301b');

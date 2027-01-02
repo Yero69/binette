@@ -3,26 +3,27 @@
 // Liste écrite par « npm run version-app », à lancer après toute modification de l'app.
 const FICHIERS = {
   './': '1c920c49da01',
-  'style.css': '3c798cf9f040',
+  'style.css': '84d31f71dede',
   'manifest.webmanifest': 'd1aa90d6e2ec',
   'icons/icone.svg': '2cd92ce7169a',
   'icons/icone-180.png': '1a72143ac017',
   'icons/icone-192.png': 'ac572253d9d1',
-  'js/app.js': '340b57b54db5',
+  'js/app.js': '46de99abd152',
   'js/arbres.js': '8020640fd5cf',
   'js/base.js': '916c15024f0e',
   'js/especes.js': 'a2fa3e902bf7',
+  'js/godets.js': '25e97f0a1fdc',
   'js/graines.js': 'e1a0c565e9a4',
   'js/legumes-base.js': 'fb2a2a87be53',
   'js/legumes.js': 'e73644d9de47',
   'js/mascotte.js': 'fa6595da1e2a',
-  'js/meteo.js': 'e85289cb3b67',
+  'js/meteo.js': '759931ac51dd',
   'js/plan.js': 'ab0473289794',
-  'js/potager.js': '7391a2cdd1c4',
+  'js/potager.js': '02163facd21f',
   'js/saison.js': '4def103fbf3f',
-  'js/scene.js': '6efac8d9b26c',
+  'js/scene.js': 'ecf293f5ecc1',
   'js/stockage.js': 'e56c4228136f',
-  'js/tuto.js': 'df37fa71a00a',
+  'js/tuto.js': '2ebe46e358d6',
   'js/varietes.js': '07e5b1202f9a',
   'js/visage.js': 'b30cf2966d15',
   'fonts/fredoka-latin-600-normal.woff2': 'd2e6ffd4b134',
@@ -30,7 +31,7 @@ const FICHIERS = {
   'fonts/nunito-latin-700-normal.woff2': 'af0df1cba979',
   'fonts/nunito-latin-800-normal.woff2': '3393d4ba18b9',
 };
-const CACHE = 'binette-69c5d2d42c13';
+const CACHE = 'binette-a6ea705cb69b';
 
 const empreinte = async (r) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await r.arrayBuffer()))].slice(0, 6).map((n) => n.toString(16).padStart(2, '0')).join('');
 

@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { REPERES } from '../js/arbres.js';
 import { ARBRES, ESPECES, calerSurGel, espece } from '../js/especes.js';
-import { bacDe, nouveauBalcon, oterBac, poserBac, chercher, duree, MODELES, avancement, avis, cases, cle, conflit, croissance, dateValide, duMois, groupes, aFaire, ageArbre, etapeArbre, premiersFruits, prochainSoin, rythmeEau, ajuster, jardin, nouveauJardin, xy, lireSauvegarde, potagerVide, redessiner, stade, surTerre, taches, tracer, versIso, versNumero } from '../js/potager.js';
-import { alertes, arrosage, feuVert, gelees, resume } from '../js/meteo.js';
+import { bacDe, nouveauBalcon, oterBac, poserBac, chercher, duree, MODELES, avancement, avis, cases, cle, conflit, croissance, dateValide, duMois, groupes, aFaire, ageArbre, etapeArbre, premiersFruits, prochainSoin, rythmeEau, ajuster, jardin, nouveauJardin, xy, lireSauvegarde, potagerVide, redessiner, reperes, carnet, sauvegardeDue, stade, surTerre, taches, tracer, versIso, versNumero } from '../js/potager.js';
+import { alertes, arrosage, feuVert, gelees, nuit, resume } from '../js/meteo.js';
 import { dessiner } from '../js/scene.js';
 import { legume } from '../js/legumes.js';
+import { aRepiquer, bilan, contenu, marquer, retaillerPlaque, semer, vider } from '../js/godets.js';
 import { aPrevoir, limite, nomCase, parUrgence, retailler } from '../js/graines.js';
 
 const auj = versNumero('2027-06-15');
@@ -305,7 +306,7 @@ test('version 4 : rien ne se perd, les nouveautés partent de zéro', () => {
   assert.equal(ignorees, 0);
   assert.deepEqual(p.plantations, v4.plantations);
   assert.deepEqual(p.graines, [{ ...v4.graines[0], annee: null, place: null }]);
-  assert.deepEqual(p.reglages, { astuces: false, tutoVu: true, verger: true, graines: true, prevoir: '' });
+  assert.deepEqual(p.reglages, { astuces: false, tutoVu: true, verger: true, graines: true, godets: true, rappel: true, prevoir: '' });
   assert.deepEqual(lireSauvegarde(p), { potager: p, ignorees: 0 });
 });
 test('balcon : pots sans chevauchement, culture dans un seul pot, déplacement avec ce qui y pousse', () => {
@@ -356,4 +357,69 @@ test('à prévoir : seulement ce qui commence dans les six semaines, favoris en 
   const id = l[0].id, sachet = { id: 's', espece: id, variete: '', stock: 'ok', annee: 2026, place: null };
   const etat = (o) => aPrevoir({ ...g, graines: [{ ...sachet, ...o }] }, jour).find((x) => x.id === id).stock;
   assert.deepEqual([etat({}), etat({ annee: 2027 }), etat({ stock: 'vide' }), etat({ stock: 'achat', annee: null })], ['passe', 'ok', 'vide', 'achat']);
+});
+
+const plaque = () => ({ ...potagerVide(), plaques: [{ id: 't1', nom: 'Plaque 1', cols: 6, lignes: 4, lieu: '' }] });
+const lot = (o) => ({ id: 's1', plaque: 't1', espece: 'tomate', variete: '', date: '2027-03-01', fait: true, ...o });
+test('godets : semer, lever, resservir, vider, et jamais deux plantes au même endroit', () => {
+  let g = semer(plaque(), lot(), [0, 1, 2, 7]);
+  assert.equal(semer(g, lot({ id: 's2' }), [2, 3]), null);
+  g = marquer(g, 't1', [0, 1], 'leve');
+  g = marquer(g, 't1', [2], 'rate');
+  assert.deepEqual(bilan(g.godets[0]), { total: 4, leves: 2, rates: 1 });
+  g = semer(g, lot({ id: 's2', espece: 'laitue' }), [2, 3]);
+  assert.equal(contenu(g, 't1').get(2).lot.id, 's2');
+  assert.equal(bilan(g.godets[0]).total, 3);
+  assert.equal(aRepiquer(g.godets[0], 5), true);
+  assert.equal(aRepiquer(g.godets[0], 2), false);
+  assert.deepEqual(lireSauvegarde(JSON.parse(JSON.stringify(g))), { potager: g, ignorees: 0 });
+  g = vider(g, 't1', [2, 3]);
+  assert.deepEqual(g.godets.map((l) => l.id), ['s1']);
+});
+test('plaque : changer de taille garde chaque godet à sa place, ou refuse', () => {
+  const g = semer(plaque(), lot(), [0, 7]);
+  assert.deepEqual(Object.keys(retaillerPlaque(g, 't1', 3, 2).godets[0].cases), ['0', '4']);
+  assert.equal(retaillerPlaque(g, 't1', 6, 1), null);
+});
+test('godets abîmés : deux lots ne se partagent pas un godet, une plaque absente écarte le lot', () => {
+  const g = { ...plaque(), godets: [{ ...lot(), cases: { 0: 'leve', 99: 'seme', x: 'seme' } }, { ...lot({ id: 's2' }), cases: { 0: 'seme', 1: 'seme' } }, { ...lot({ id: 's3', plaque: 'zz' }), cases: { 3: 'seme' } }] };
+  const r = lireSauvegarde(g);
+  assert.deepEqual(r.potager.godets.map((l) => l.cases), [{ 0: 'leve' }, { 1: 'seme' }]);
+  assert.equal(r.ignorees, 1);
+});
+test('godets : les rappels de semis et de repiquage', () => {
+  const g = marquer(semer(semer(plaque(), lot(), [0]), lot({ id: 's2', fait: false, date: '2027-05-12' }), [1]), 't1', [0], 'leve');
+  assert.deepEqual(taches(g, versNumero('2027-05-10')).map((x) => [x.id, x.type]), [['s1', 'repiquer'], ['s2', 'godets']]);
+  assert.deepEqual(taches({ ...g, reglages: { ...g.reglages, godets: false } }, versNumero('2027-05-10')), []);
+});
+test('stade corrigé : la récolte se recale et la croissance reste continue', () => {
+  const p = plant({ date: '2027-05-01' }), r = reperes(p, auj), total = r.pret - r.debut;
+  const q = { ...p, releve: { date: versIso(auj), etape: 2 } }, k = reperes(q, auj);
+  assert.equal(k.pret, auj + Math.round(total / 2));
+  assert.equal(avancement(q, auj).etape, 2);
+  for (let n = k.debut + 1; n <= k.pret; n++) assert.ok(croissance(q, n, auj) >= croissance(q, n - 1, auj));
+  assert.equal(croissance(q, k.pret, auj), 1);
+  for (let e = 0; e < 5; e++) assert.equal(avancement({ ...p, releve: { date: versIso(auj), etape: e } }, auj).etape, e);
+  assert.equal(stade({ ...p, releve: { date: versIso(auj), etape: 4 } }, auj), 'À récolter');
+});
+test('carnet de récoltes : grammes et kilos s’additionnent, et la tâche se tait une semaine', () => {
+  const g = avec(plant({ recoltes: [{ date: versIso(auj), n: 500, u: 'g' }, { date: versIso(auj), n: 1.2, u: 'kg' }, { date: versIso(auj), n: null, u: 'kg' }] }), plant({ id: 'b', y: 3, recoltes: [{ date: '2026-07-01', n: 3, u: 'pièces' }] }));
+  assert.deepEqual(carnet(g), [['2027', [['laitue', [[1.7, 'kg']], 3]]], ['2026', [['laitue', [[3, 'pièces']], 1]]]]);
+  const mur = plant({ date: '2027-01-01', variete: '' });
+  assert.equal(taches(avec(mur), auj).length, 1);
+  assert.equal(taches(avec({ ...mur, recoltes: [{ date: versIso(auj - 2), n: null, u: 'kg' }] }), auj).length, 0);
+  assert.deepEqual(lireSauvegarde(JSON.parse(JSON.stringify(g))), { potager: g, ignorees: 0 });
+});
+test('rappel de sauvegarde : seulement s’il y a de quoi perdre, puis à la date prévue', () => {
+  const l = [plant(), plant({ id: 'b' }), plant({ id: 'c' })];
+  assert.equal(sauvegardeDue(avec(l[0]), auj), false);
+  assert.equal(sauvegardeDue(avec(...l), auj), true);
+  assert.equal(sauvegardeDue({ ...avec(...l), rappelLe: versIso(auj + 1) }, auj), false);
+  assert.equal(sauvegardeDue({ ...avec(...l), rappelLe: versIso(auj) }, auj), true);
+});
+test('la nuit suit l’heure du lieu, pas celle du téléphone', () => {
+  const j = { utc_offset_seconds: 7200, daily: { time: ['2027-06-15'], sunrise: ['2027-06-15T06:10'], sunset: ['2027-06-15T21:40'] } };
+  assert.equal(nuit(j, Date.parse('2027-06-15T10:00Z')), false);
+  assert.equal(nuit(j, Date.parse('2027-06-15T20:00Z')), true);
+  assert.equal(nuit({ daily: { time: [] } }, Date.now()), false);
 });

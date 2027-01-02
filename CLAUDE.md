@@ -17,5 +17,7 @@ App web de suivi de potager, en français, pour iPhone d'abord. Sans dépendance
 - Menu du bas : cinq boutons. Verger est dans Jardin ; Réglages et Idées s'ouvrent depuis l'accueil.
 - Balcon : `type: 'balcon'`, cases de 20 cm. `terre` est toujours déduite de `bacs` : passer par `poserBac` et `oterBac`, jamais par `redessiner`. Une culture tient dans un seul bac. Le bilan d'eau de la météo ne vaut pas pour les pots.
 - Graines : `js/graines.js`. `annee` est la date limite saisie par l'utilisateur, jamais devinée. `stock: 'achat'` = liste d'achats, sans sachet réel.
+- Godets : `js/godets.js`. Une plaque (`plaques`) est une grille, un lot (`godets`) est une plante semée dans des `cases` `{ numéro: seme | leve | rate }`. Un godet n'a qu'un lot. Repiquer retire les godets et crée la culture dans le même enregistrement.
+- Culture : `releve` (stade noté à la main), `recoltes`, `note` et `godet` (date du semis) sont facultatifs. Sauvegarde actuelle : version 6.
 - Idées remises à plus tard : `IDEES.md`.
 - Dépôt public : aucune donnée personnelle ni clé.

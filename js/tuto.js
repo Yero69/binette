@@ -7,7 +7,7 @@ const PAS = [
   ['.annee', 'montre', 'La frise du temps', "Fais glisser ton doigt dessus : ton potager avance ou recule dans l'année."],
   ['#afaire', 'montre', 'Ta journée au jardin', 'Je regarde tes plantes, tes arbres et la météo, puis je te dis quoi faire.'],
   ['nav .plus', 'montre', 'Le bouton +', 'Un rang planté ? Un sachet de graines ? Un arbre ? Tout s’ajoute ici.'],
-  [null, 'bravo', 'À toi de jouer !', "Commence par dessiner ton potager ou ton balcon. Pour me revoir, ouvre les réglages, en haut de l'accueil."],
+  [null, 'bravo', 'À toi de jouer !', "Commence par dessiner ton potager ou ton balcon. Pour me revoir, touche le « ? » en haut de l'accueil."],
 ];
 
 export function lancer(saison, fini) {
