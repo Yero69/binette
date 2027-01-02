@@ -35,6 +35,7 @@ const cerise = (a, b) => t('M34 60Q38 28 62 8M68 62Q70 30 62 8', V3, 4) + feuill
 const noix = (a, b, haut = '') => p('M50 18C76 22 88 44 84 64C80 86 62 94 50 95C38 94 20 86 16 64C12 44 24 22 50 18Z', a) + p('M62 21C80 30 88 46 84 64C80 86 62 94 48 95C74 80 78 46 62 21Z', b) + t('M50 20V34M50 82V94M30 36Q24 46 26 54M34 82Q28 78 26 72', b, 3) + haut + visage(49, 58, 1.05);
 const tubercule = (a, b, bosses = '') => bosses + p('M30 26C52 12 82 22 88 46C94 72 74 92 48 92C22 92 8 76 12 54C14 40 20 32 30 26Z', a) + p('M70 25C82 30 86 38 88 46C94 72 74 92 46 92C78 82 84 50 70 25Z', b) + [[28, 38], [62, 32], [30, 78], [74, 74]].map(([x, y]) => o(x, y, 3, b, 2)).join('') + visage(48, 58, 1.05);
 
+export { V1, V2, V3, V4, V5, p, t, o, tour, fane, racine, bulbe, rond, poire, cosse, long, feuilles, fleuri, tiges, brins, pot, herbe, boutons, epis, fleur, grappe, mure, cerise, noix, tubercule };
 export const DESSINS_BASE = {
   almond: noix('#d9a566', '#bd8547', feuille(50, 22, 60, 26, 9, V2, V3)), 'black-walnut': noix('#8a5a36', '#6b4026', feuille(50, 22, 60, 26, 9, V2, V3)), 'english-walnut': noix('#cf9a5e', '#b07a40', feuille(50, 22, 60, 26, 9, V2, V3)),
   pecan: long('#b8743c', '#955726', '#955726', 14, 0.95), hazelnut: noix('#c07f3b', '#9c6128', p('M18 46Q14 16 50 12Q86 16 82 46L70 36L60 46L50 36L40 46L30 36Z', V2)), 'chinese-chestnut': noix('#8f4a24', '#6e3416', p('M34 24L50 6L66 24Q50 32 34 24Z', '#e2c08c')),

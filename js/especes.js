@@ -1,9 +1,10 @@
-// Bibliothèque : dix espèces relevées dans des sources françaises, puis celles de base.js.
+// Bibliothèque : dix espèces relevées dans des sources françaises, puis celles de base.js et de plus.js.
 // Règle du projet : ne jamais inventer une valeur. null = « Non renseigné ».
 // Mois : 1 = janvier. jours : [minimum, maximum] avant la récolte, selon le départ.
 // Repères relevés en décembre 2026 dans les sources citées ; ils varient selon la région et la variété.
 import { REPERES } from './arbres.js';
 import { AJOUTS, ETUDES, PLANTES } from './base.js';
+import { PLUS } from './plus.js';
 import { VARIETES } from './varietes.js';
 
 const JM = 'https://www.jardiner-malin.fr/fiche/';
@@ -100,7 +101,10 @@ const NOMBRES = { arbre: 2, baies: 3, tournesol: 3, mais: 4, fleur: 5, tomate: 4
 export const ESPECES = [
   ...DEPART.map((e) => ({ ...e, ...AJOUTS[e.id], cat: 'legume', port: e.dessin })),
   ...PLANTES.map((p) => ({ ...p, dessin: p.id, nombre: NOMBRES[p.port] ?? 5, abri: null, exterieur: null, plantation: null, recolte: null, jours: { semis: null, plant: null, [p.depart]: p.jours ?? null }, base: true })),
+  ...PLUS.map((p) => ({ ...p, nombre: NOMBRES[p.port] ?? 5 })),
 ];
+/** Une des dix plantes les plus courantes, proposées en premier. */
+export const courante = (e) => !e.base && !e.plus;
 // Les variétés suivies complètent la liste de chaque plante, avec leur durée quand elle est connue.
 for (const e of ESPECES) {
   const suivies = varietesDe(e.id);

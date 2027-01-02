@@ -183,7 +183,7 @@ test('les périodes de la base suivent le gel de la ville', () => {
   assert.equal(new Set(ESPECES.map((e) => e.id)).size, ESPECES.length);
 });
 test('recherche sans accent, dans les variétés aussi, et durée propre à la variété', () => {
-  assert.deepEqual(chercher(espece('tomate'), 'coeur de b'), ['Cœur de bœuf']);
+  assert.equal(chercher(espece('tomate'), 'coeur de b')[0], 'Cœur de bœuf');
   assert.equal(chercher(espece('carotte'), 'tomate'), null);
   const e = ESPECES.find((x) => x.varietes.some((v) => v.length > 1));
   const v = e.varietes.find((x) => x.length > 1);
@@ -422,4 +422,32 @@ test('la nuit suit l’heure du lieu, pas celle du téléphone', () => {
   assert.equal(nuit(j, Date.parse('2027-06-15T10:00Z')), false);
   assert.equal(nuit(j, Date.parse('2027-06-15T20:00Z')), true);
   assert.equal(nuit({ daily: { time: [] } }, Date.now()), false);
+});
+
+test('plantes ajoutées : sources, mois et dessins complets, sans doublon', async () => {
+  const { PLUS } = await import('../js/plus.js');
+  const { simple, courante, varietesDe } = await import('../js/especes.js');
+  const { calerSurGel } = await import('../js/especes.js');
+  assert.ok(PLUS.length >= 50);
+  for (const e of PLUS) {
+    assert.ok(new Set(e.sources.map((s) => new URL(s).href)).size >= 2, e.nom);
+    for (const k of ['abri', 'exterieur', 'plantation', 'recolte', 'floraison']) assert.ok(e[k] === null || (e[k].length && e[k].every((m) => Number.isInteger(m) && m >= 1 && m <= 12) && new Set(e[k]).size === e[k].length), `${e.nom} ${k}`);
+    for (const j of Object.values(e.jours)) assert.ok(j === null || (j.length === 2 && j[0] > 0 && j[0] <= j[1]), e.nom);
+  }
+  assert.equal(new Set(ESPECES.map((e) => simple(e.nom))).size, ESPECES.length);
+  assert.equal(ESPECES.filter(courante).length, 10);
+  // leurs mois viennent de sources françaises : le gel de la ville ne les déplace pas
+  const avant = JSON.stringify(ESPECES.filter((e) => e.plus));
+  calerSurGel({ dernier: '05-25', premier: '09-20' });
+  assert.equal(JSON.stringify(ESPECES.filter((e) => e.plus)), avant);
+  calerSurGel(null);
+  // variétés : une seule fois par plante, mois valides, au moins une source
+  for (const e of ESPECES) {
+    const l = varietesDe(e.id);
+    assert.equal(new Set(l.map((v) => v.mots.join())).size, l.length, e.nom);
+    for (const v of l) {
+      assert.ok(v.mots.length && v.sources.length, `${e.nom} ${v.nom}`);
+      for (const k of 'rfsp') assert.ok(!v[k] || v[k].every((m) => m >= 1 && m <= 12), `${e.nom} ${v.nom}`);
+    }
+  }
 });

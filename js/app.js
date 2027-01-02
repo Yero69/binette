@@ -1,5 +1,5 @@
 import { SOURCES_JEUNES } from './arbres.js';
-import { ARBRES, CATEGORIES, ESPECES, SOURCES_CONSEILS, EN_POT, SOURCES_POT, calerSurGel, definirPerso, espece, infoVariete, simple, toutes, varietesDe } from './especes.js';
+import { ARBRES, CATEGORIES, ESPECES, SOURCES_CONSEILS, EN_POT, SOURCES_POT, calerSurGel, courante, definirPerso, espece, infoVariete, simple, toutes, varietesDe } from './especes.js';
 import { lienVariete } from './varietes.js';
 import {
   BACS, PARTS, UNITES, carnet, sauvegardeDue, ETAPES, MODELES, MOIS, bacDe, mini, nouveauBalcon, oterBac, poserBac, aFaire, aSemer, ageArbre, ajuster, attente, aujourdhui, avancement, avis, bonsVoisins, cases, chercher, conflit, croissance, dateValide, duMois, duree, enClair,
@@ -311,7 +311,7 @@ function accueil() {
   // d'abord les plantes de l'utilisateur, puis les plus courantes
   const connues = new Set([...potager.favoris, ...[...potager.graines.filter((s) => s.stock !== 'vide'), ...potager.plantations].map((x) => x.espece)]);
   const possibles = aSemer(moisActuel()).filter((e) => e.cat !== 'arbre');
-  const rang = (e) => (connues.has(e.id) ? 0 : e.base ? 2 : 1);
+  const rang = (e) => (connues.has(e.id) ? 0 : courante(e) ? 1 : 2);
   const idees = [...possibles].sort((a, b) => rang(a) - rang(b)).slice(0, 5).map((e) => e.pluriel.toLowerCase());
   const cartes = l.map(carteTache);
   if (eau?.arroser) cartes.unshift(`<div class="carte ligne"><div><strong>Arroser le potager</strong><div class="petit">Il manque environ ${eau.manque} mm d'eau, sans vraie pluie d'ici deux jours.</div></div><button class="btn" data-act="arrose">J'ai arrosé</button></div>`);
@@ -359,7 +359,7 @@ const listePlantes = () => [...toutes()].sort((a, b) => a.nom.localeCompare(b.no
 /** Plantes du ruban : la choisie, celles de l'utilisateur, puis les plus courantes. */
 function favorites(choisi) {
   const ids = new Set([choisi, ...potager.favoris, ...[...potager.plantations].reverse().map((p) => p.espece), ...potager.graines.map((g) => g.espece), ...potager.especes.map((e) => e.id)].slice(0, 18));
-  for (const e of ESPECES) if (!e.base) ids.add(e.id);
+  for (const e of ESPECES) if (courante(e)) ids.add(e.id);
   return listePlantes().filter(([id]) => ids.has(id));
 }
 const ruban = (nom, choisi) => `<div class="ruban" role="radiogroup" aria-label="Plante">${favorites(choisi).map(([id, n]) => `<label><input type="radio" name="${nom}" value="${id}"${id === choisi ? ' checked' : ''} /><span>${imageLegume(espece(id).dessin)}${esc(n)}</span></label>`).join('')}</div>`;
@@ -719,9 +719,14 @@ function ficheBac(b) {
 // --- Graines et bibliothèque
 
 function calendrier(e) {
-  const ligne = (nom, mois, c) => `<span class="nom">${nom}</span>${mois ? MOIS.map((m, i) => `<i class="${mois.includes(i + 1) ? 'on' : ''}" style="--c:${c}"></i>`).join('') : `<span class="nr">${NR}</span>`}`;
-  const lire = (nom, mois) => `${nom} : ${mois ? mois.map((m) => MOIS[m - 1]).join(', ') : NR}`;
-  return `<div class="barre" role="img" aria-label="${[lire('Semis sous abri', e.abri), lire('Semis dehors', e.exterieur), lire('Plantation', e.plantation), lire('Récolte', e.recolte)].join('. ')}"><span></span>${MOIS.map((m, i) => `<span class="${i + 1 === moisActuel() ? 'ici' : ''}">${m[0].toUpperCase()}</span>`).join('')}${ligne('Semis abri', e.abri, 'var(--semer)')}${ligne('Semis dehors', e.exterieur, 'var(--semer)')}${ligne('Plantation', e.plantation, 'var(--terre)')}${ligne('Récolte', e.recolte, 'var(--recolter)')}</div>`;
+  // arbres et petits fruits : les repères du verger, et pas de semis s'il n'est pas connu
+  const a = arbreDe(e), su = (l) => (l.length ? l : null);
+  const lignes = [['Semis abri', e.abri, '--semer', 'Semis sous abri'], ['Semis dehors', e.exterieur, '--semer']].filter((l) => !a || l[1]);
+  lignes.push(['Plantation', e.plantation, '--terre']);
+  if (a) lignes.push(['Taille', su(a.taille), '--semer'], ['Floraison', su(a.floraison), '--fleur'], ['Récolte', su(a.recolte), '--recolter']);
+  else if (e.floraison || (e.plus && e.cat === 'fleur')) lignes.push(['Floraison', e.floraison, '--fleur']);
+  if (!a && (!e.plus || e.cat !== 'fleur')) lignes.push(['Récolte', e.recolte, '--recolter']);
+  return `<div class="barre" role="img" aria-label="${lignes.map(([nom, mois, , long]) => `${long ?? nom} : ${mois ? mois.map((m) => MOIS[m - 1]).join(', ') : NR}`).join('. ')}"><span></span>${MOIS.map((m, i) => `<span class="${i + 1 === moisActuel() ? 'ici' : ''}">${m[0].toUpperCase()}</span>`).join('')}${lignes.map(([nom, mois, c]) => `<span class="nom">${nom}</span>${mois ? MOIS.map((_, i) => `<i class="${mois.includes(i + 1) ? 'on' : ''}" style="--c:var(${c})"></i>`).join('') : `<span class="nr">${NR}</span>`}`).join('')}</div>`;
 }
 const jours = (d) => (d ? `${d[0] === d[1] ? d[0] : `${d[0]} à ${d[1]}`} jours` : NR);
 const liens = (l) => `<details><summary>Sources</summary>${l.map((u) => `<a href="${u}" target="_blank" rel="noopener">${new URL(u).hostname.replace('www.', '')}</a>`).join('')}</details>`;
@@ -732,11 +737,12 @@ function conseils(e) {
   const bons = bonsVoisins(e.id).filter((n) => !tests.bons.includes(n));
   const g2 = gel();
   const g = e.gelif && gel();
+  const a = arbreDe(e);
   return `${v ? `<p class="feu ${v.ok ? 'oui' : 'non'}">${v.texte}</p>` : ''}${calendrier(e)}
   ${e.base ? `<p class="petit">Mois calculés ${g2?.dernier && g2?.premier ? `d'après le gel habituel à ${esc(potager.lieu.nom)}` : 'pour un dernier gel vers le 20 avril et un premier vers le 31 octobre. Choisis ta ville dans les réglages pour les ajuster'}.</p>` : ''}
-  <dl class="infos">${e.latin ? `<dt>Nom latin</dt><dd><em>${e.latin}</em></dd>` : ''}<dt>Récolte après semis</dt><dd>${jours(e.jours.semis)}</dd><dt>Récolte après plantation</dt><dd>${jours(e.jours.plant)}</dd><dt>Entre deux plants</dt><dd>${e.espacement ?? NR}</dd>${EN_POT[e.id] ? `<dt>Terre en pot</dt><dd>${EN_POT[e.id][0] === EN_POT[e.id][1] ? '' : `${EN_POT[e.id][0]} à `}${EN_POT[e.id][1]} cm</dd>` : ''}<dt>Famille</dt><dd>${e.famille}</dd>${e.gelif ? `<dt>Craint le gel</dt><dd>${g?.dernier ? `Dehors après le ${enClair('2000-' + g.dernier)}` : 'Oui'}</dd>` : ''}${tests.bons.length ? `<dt>Bons voisins (essais et guides)</dt><dd>${tests.bons.join(', ')}</dd>` : ''}${tests.mauvais.length ? `<dt>À éloigner</dt><dd>${tests.mauvais.join(', ')}</dd>` : ''}${bons.length ? `<dt>Bons voisins (tradition)</dt><dd>${bons.join(', ')}</dd>` : ''}</dl>
-  ${e.note ? `<p class="petit">${e.note}</p>` : ''}${e.varietes.length ? `<details><summary>${pluriel(e.varietes.length, 'variété')}</summary><p class="varietes">${e.varietes.map((v) => `<span>${esc(v[0])}${v[1] ? ` <small>${jours(v.slice(1))}</small>` : infoVariete(e.id, v[0])?.r ? ` <small>${periode(infoVariete(e.id, v[0]).r)}</small>` : ''}</span>`).join('')}</p></details>` : ''}
-  ${e.base ? '<p class="petit">Repères de guides universitaires, surtout nord-américains : à adapter à ta région.</p>' : ''}${liens([...new Set([...e.sources, ...(e.base ? ['https://github.com/hedgerow-garden/hedgerow-data'] : SOURCES_CONSEILS), ...(EN_POT[e.id] ? SOURCES_POT : [])])])}`;
+  <dl class="infos">${e.latin ? `<dt>Nom latin</dt><dd><em>${e.latin}</em></dd>` : ''}${a ? (a.fruits ? `<dt>Premiers fruits</dt><dd>${[...new Set(a.fruits)].join(' à ')} an${a.fruits[1] > 1 ? 's' : ''}</dd>` : '') : e.plus && e.cat === 'fleur' ? '' : `<dt>Récolte après semis</dt><dd>${jours(e.jours.semis)}</dd><dt>Récolte après plantation</dt><dd>${jours(e.jours.plant)}</dd>`}<dt>Entre deux plants</dt><dd>${e.espacement ?? NR}</dd>${EN_POT[e.id] ? `<dt>Terre en pot</dt><dd>${EN_POT[e.id][0] === EN_POT[e.id][1] ? '' : `${EN_POT[e.id][0]} à `}${EN_POT[e.id][1]} cm</dd>` : ''}<dt>Famille</dt><dd>${e.famille}</dd>${e.gelif ? `<dt>Craint le gel</dt><dd>${g?.dernier ? `Dehors après le ${enClair('2000-' + g.dernier)}` : 'Oui'}</dd>` : ''}${tests.bons.length ? `<dt>Bons voisins (essais et guides)</dt><dd>${tests.bons.join(', ')}</dd>` : ''}${tests.mauvais.length ? `<dt>À éloigner</dt><dd>${tests.mauvais.join(', ')}</dd>` : ''}${bons.length ? `<dt>Bons voisins (tradition)</dt><dd>${bons.join(', ')}</dd>` : ''}</dl>
+  ${[e.note, a?.note].filter(Boolean).map((n) => `<p class="petit">${n}</p>`).join('')}${e.varietes.length ? `<details><summary>${pluriel(e.varietes.length, 'variété')}</summary><p class="varietes">${e.varietes.map((v) => `<span>${esc(v[0])}${v[1] ? ` <small>${jours(v.slice(1))}</small>` : infoVariete(e.id, v[0])?.r ? ` <small>${periode(infoVariete(e.id, v[0]).r)}</small>` : ''}</span>`).join('')}</p></details>` : ''}
+  ${e.base ? '<p class="petit">Repères de guides universitaires, surtout nord-américains : à adapter à ta région.</p>' : ''}${liens([...new Set([...e.sources, ...(a?.sources ?? []), ...(e.base ? ['https://github.com/hedgerow-garden/hedgerow-data'] : courante(e) ? SOURCES_CONSEILS : []), ...(EN_POT[e.id] ? SOURCES_POT : [])])])}`;
 }
 const badge = (e) => { const n = attente(e, moisActuel()); return n === null ? '' : `<span class="etat ${n ? 'gris' : 't0'}">${n ? `Dans ${n} mois` : 'À semer ce mois-ci'}</span>`; };
 const dessinCarte = (e) => imageLegume(e.dessin, 'vignette');
@@ -1032,7 +1038,7 @@ const formStade = (p) => ouvrir('Où en est ta plante ?', `<p class="petit">Choi
 function pucesVarietes(id, saisie) {
   const q = simple(saisie);
   const miennes = [...parUrgence(potager.graines), ...potager.plantations, ...potager.arbres].filter((g) => (g.nom === undefined ? g.espece : refArbre(g).base ?? g.espece) === id).map((g) => g.variete);
-  const l = [...new Map([...miennes, ...varietesDe(id).map((v) => v.nom), ...(espece(id)?.varietes ?? []).map((v) => v[0])].filter(Boolean).map((n) => [simple(n), n]).reverse()).values()].reverse();
+  const l = [...new Map([...miennes, ...(espece(id)?.varietes ?? []).map((v) => v[0]), ...varietesDe(id).map((v) => v.nom)].filter(Boolean).map((n) => [simple(n), n]).reverse()).values()].reverse();
   return l.filter((n) => simple(n).includes(q) && simple(n) !== q).slice(0, 30).map((n) => { const r = infoVariete(id, n)?.r; return `<button type="button" data-act="variete" data-id="${esc(n)}">${esc(n)}${r ? `<small>${periode(r)}</small>` : ''}</button>`; }).join('');
 }
 function majVarietes(f, id) {

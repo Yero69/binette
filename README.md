@@ -11,9 +11,9 @@ Le carnet de ton potager : une app web gratuite, à installer sur l'écran d'acc
 - **Graines** : stock et année limite des sachets, étagère de rangement comme à la maison, liste d'achats
 - **À prévoir** : ce qui se sème ou se plante dans les six semaines, pour acheter les graines à temps
 - **Balcon** : pots et jardinières posés à leur vraie place
-- **Plantes** : favoris, et une bibliothèque illustrée de 126 plantes et plus de 1 200 variétés, avec leurs sources
+- **Plantes** : favoris, et une bibliothèque illustrée de 178 plantes et plus de 3 200 variétés, avec leurs sources
 - **Idées** : un formulaire pour proposer une amélioration, sur GitHub ou par le partage du téléphone
-- **Variétés** : plus de 800 ont leurs propres mois de récolte, de semis ou de plantation, avec leurs sources
+- **Variétés** : plus de 2 200 ont leurs propres mois de récolte, de semis ou de plantation, avec leurs sources
 - **Verger** : suivi de chaque arbre d'après sa variété, sa date de plantation et son âge, avec carnet et tâches du mois
 - **Réglages** : ville, visite guidée, export et import. Mode sombre et fonctionnement hors ligne
 

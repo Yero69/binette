@@ -1,5 +1,5 @@
 // Calculs sur les sachets, l'étagère et ce qu'il faut prévoir. Sans affichage ni stockage.
-import { espece, toutes } from './especes.js';
+import { courante, espece, toutes } from './especes.js';
 import { versIso, versNumero } from './potager.js';
 
 export const COLS_MAX = 6, LIGNES_MAX = 10;
@@ -53,7 +53,7 @@ export function aPrevoir(potager, auj, seulementFavoris = false) {
     const s = potager.graines.filter((x) => x.espece === e.id);
     const bons = s.filter((x) => enReserve(x) && limite(x, +versIso(choix.jour).slice(0, 4)) !== 'passe');
     const stock = bons.some((x) => x.stock === 'ok') ? 'ok' : bons.length ? 'peu' : s.some((x) => x.stock === 'achat') ? 'achat' : s.some(enReserve) ? 'passe' : s.length ? 'vide' : null;
-    l.push({ ...choix, favori, mienne: miennes.has(e.id), connue: !e.base, stock });
+    l.push({ ...choix, favori, mienne: miennes.has(e.id), connue: courante(e), stock });
   }
   const rang = (x) => (x.favori ? 0 : x.mienne ? 1 : x.connue ? 2 : 3);
   return l.sort((a, b) => rang(a) - rang(b) || a.jour - b.jour || espece(a.id).nom.localeCompare(espece(b.id).nom, 'fr'));
